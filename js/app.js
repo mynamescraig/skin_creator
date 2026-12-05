@@ -1,7 +1,7 @@
 import * as C from "./compose.js";
 import { decodePNG, encodePNG } from "./png.js";
 import { initMusic } from "./music.js";
-import { startDiscord, inDiscord, mapUrl, openExternal, recipeLink, recipeFromAddress } from "./discord.js";
+import { startDiscord, inDiscord, mapUrl, openExternal, copyText, recipeLink, recipeFromAddress } from "./discord.js";
 import { CUSTOM_SET, MAX_CUSTOM, loadCustom, saveCustom, openMaker } from "./palettemaker.js";
 import { RECIPE_KEY, recipeText, readRecipe, rebuild, detectModel } from "./skinimport.js";
 import { startScene } from "./scene.js";
@@ -1871,8 +1871,16 @@ async function download() {
   // this skin loaded, ready to download there.
   if (inDiscord) {
     const link = await recipeLink(currentRecipe());
-    notice("Opening the creator in your browser, with this skin, to download it there…", [], 5000);
-    openExternal(link);
+    if (await openExternal(link)) {
+      notice("Opened the creator in your browser, with this skin, to download it there.", [], 5000);
+    } else {
+      // Discord wouldn't open it: hand over the link instead
+      const copied = await copyText(link);
+      notice(copied
+        ? "Couldn't open your browser from Discord. The link to this skin is copied: paste it into your browser to download it."
+        : "Couldn't open your browser from Discord. Open excaliburmc.net/skin_creator in your browser to make and download it there.",
+      copied ? [["Copy again", () => copyText(link)], ["OK"]] : [["OK"]]);
+    }
     return;
   }
   let blob = lastSkin ? await encodePNG(C.SKIN_W, C.SKIN_H, lastSkin, { [RECIPE_KEY]: recipeText(currentRecipe()) }).catch(() => null) : null;
