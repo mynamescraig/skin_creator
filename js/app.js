@@ -1846,7 +1846,8 @@ function buildCategories() {
 
 // Menu order: config "menu" lists sections (e.g. Head, Body, Clothing) and the
 // categories in each, in display order. Anything not listed falls back to its folder
-// group at the end. Only the menu changes; draw order (layering) is the config order.
+// group at the end. Categories with no parts yet are left out, and so is a section left
+// empty by that. Only the menu changes; draw order (layering) is the config order.
 let menuCache = null;
 function menuOrder() {
   if (menuCache) return menuCache;
@@ -1855,10 +1856,12 @@ function menuOrder() {
     for (const key of section.items || []) {
       const cat = catByKey.get(key);
       if (!cat || placed.has(key)) continue;
-      cat.menuLabel = section.label; placed.add(key); out.push(cat);
+      placed.add(key);
+      if (!cat.parts.length) continue;   // nothing drawn for it yet: keep it out of the menu
+      cat.menuLabel = section.label; out.push(cat);
     }
   }
-  const rest = cats.filter((c) => !placed.has(c.key));
+  const rest = cats.filter((c) => !placed.has(c.key) && c.parts.length);
   const groups = [];
   for (const c of rest) if (!groups.includes(c.group)) groups.push(c.group);
   for (const g of groups) for (const c of rest.filter((x) => x.group === g)) { c.menuLabel = c.groupLabel; out.push(c); }
