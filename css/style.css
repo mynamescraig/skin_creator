@@ -611,3 +611,13 @@ dialog.maker::backdrop { background: rgba(8, 6, 4, 0.72); }
   font-size: 13px; color: var(--gilt); text-decoration: underline; text-underline-offset: 2px;
 }
 .env-link:disabled { color: var(--ash); text-decoration: none; cursor: default; }
+
+/* Inside Discord's mobile app the Activity runs full-screen under Discord's own header (the
+   app name and Leave button) and the phone's bars: keep the top bar and the bottom bar clear of
+   them. Discord gives the insets as --discord-safe-area-inset-*; the header needs at least ~84px. */
+html.in-discord-mobile .topbar {
+  padding-top: max(var(--discord-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px), 84px);
+}
+html.in-discord-mobile .bottombar {
+  padding-bottom: max(var(--discord-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px), 10px);
+}
