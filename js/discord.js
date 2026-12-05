@@ -16,14 +16,17 @@
 const params = new URLSearchParams(location.search);
 export const inDiscord = params.has("frame_id") && params.has("instance_id");
 export const discordPlatform = params.get("platform");   // "desktop" / "mobile"
+// set straight away (this module loads before the page is laid out), so nothing jumps
+if (inDiscord) {
+  document.documentElement.classList.add("in-discord");
+  if (discordPlatform === "mobile") document.documentElement.classList.add("in-discord-mobile");
+}
 
 let sdk = null, cfg = null, sdkReady = Promise.resolve(null);
 
 export async function startDiscord(config) {
   cfg = config || {};
   if (!inDiscord) return null;
-  document.documentElement.classList.add("in-discord");
-  if (discordPlatform === "mobile") document.documentElement.classList.add("in-discord-mobile");
   // other sites' links: open in the browser (a normal link can't leave Discord's frame)
   document.addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]");
