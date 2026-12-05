@@ -881,11 +881,21 @@ function renderParts() {
     } else {
       const cv = el("canvas", { width: crop.w, height: crop.h });
       tile.append(cv);
-      composeSelection(thumbSelection(cat, partId)).then((skin) => {
+      const slim = state.model === "slim";
+      Promise.all([composeSelection(thumbSelection(cat, partId)), thumbFraming(cat, partId, crop)]).then(([skin, frame]) => {
         if (token !== thumbToken) return;
-        const front = C.frontView(skin, state.model === "slim");
-        const full = new ImageData(front, C.FRONT_W, C.FRONT_H);
-        cv.getContext("2d", CPU_CANVAS).putImageData(full, -crop.x, -crop.y, crop.x, crop.y, crop.w, crop.h);
+        const view = C.sideView(skin, slim, frame.view);
+        const full = new ImageData(view, C.FRONT_W, C.FRONT_H);
+        if (cv.width !== frame.w || cv.height !== frame.h) { cv.width = frame.w; cv.height = frame.h; }
+        if (frame.highlight) {
+          // dim everything but the part itself, so it stands out from what's around it
+          const own = C.sideView(frame.own, slim, frame.view);
+          for (let o = 0; o < view.length; o += 4) {
+            if (own[o + 3]) continue;
+            view[o] *= 0.45; view[o + 1] *= 0.45; view[o + 2] *= 0.45;
+          }
+        }
+        cv.getContext("2d", CPU_CANVAS).putImageData(full, -frame.x, -frame.y, frame.x, frame.y, frame.w, frame.h);
       });
     }
     return tile;
@@ -893,6 +903,34 @@ function renderParts() {
 
   if (!cat.required) grid.append(makeTile(null, "None"));
   for (const part of cat.parts) grid.append(makeTile(part.id, part.name));
+}
+
+// Which side of the character a thumbnail shows, and what part of it ({view, x, y, w, h} in
+// a 16x32 flat view). Set per category in config.json "thumb":
+//   {"view": "right", "crop": "head"}  a fixed side and crop (ears: the side of the head)
+//   "auto"  each part finds where it is (front, back or a side) and is framed on that,
+//           for things that could be anywhere (accessories)
+// otherwise the front, cropped to the category's focus.
+async function thumbFraming(cat, partId, crop) {
+  const t = catConfig(cat.key).thumb;
+  if (t && typeof t === "object") {
+    const frame = { view: t.view || "front", ...(CROPS[t.crop] || crop) };
+    if (t.highlight) {   // "highlight": true dims what isn't the part
+      frame.own = await partPixels(findPart(cat, partId)).catch(() => null);
+      frame.highlight = !!frame.own;
+    }
+    return frame;
+  }
+  if (t !== "auto") return { view: "front", ...crop };
+  const px = await partPixels(findPart(cat, partId)).catch(() => null);
+  const where = px && C.bestView(px, state.model === "slim");
+  if (!where) return { view: "front", ...crop };
+  // a square around it, a pixel of room on each side, at least head-sized (8x8)
+  const size = Math.min(C.FRONT_W, Math.max(8, where.w + 2, where.h + 2));
+  const cx = where.x + where.w / 2, cy = where.y + where.h / 2;
+  const x = Math.max(0, Math.min(C.FRONT_W - size, Math.round(cx - size / 2)));
+  const y = Math.max(0, Math.min(C.FRONT_H - size, Math.round(cy - size / 2)));
+  return { view: where.view, x, y, w: size, h: size };
 }
 
 // What a thumbnail shows: the character with this part swapped in. For body parts,
@@ -985,7 +1023,7 @@ async function swatchIcon(colors) {
 }
 
 // The base palette (assets/palettes/base.png, the grey tone key) is offered in every
-// colour row: picking it leaves a part in its drawn greys.
+// colour row: picking it leaves a part in its drawn greys. Alternates (Base Black) come with it.
 const BASE_SET = "_base";
 // Base and the player's own palettes (palette maker) are offered in every category.
 const withBase = (list) => [...list, ...(paletteCats[BASE_SET] || []), ...(paletteCats[CUSTOM_SET] || [])];
@@ -2206,8 +2244,14 @@ function buildCategories() {
   for (const cfg of config.categories || []) add(cfg.key, cfg);
   for (const key of Object.keys(manifest.parts || {})) add(key);
   paletteCats = manifest.palettes || {};
-  if (config.basePalette) {
-    paletteCats[BASE_SET] = [{ id: "base", name: config.basePalette.name || "Base", file: config.basePalette.file, cat: BASE_SET }];
+  // one base palette or a list of them (alternates like Base Black are offered everywhere Base is);
+  // the first keeps the id "base" so saved skins still find it
+  const bases = [config.basePalette].flat().filter((b) => b?.file);
+  if (bases.length) {
+    paletteCats[BASE_SET] = bases.map((b, i) => ({
+      id: i === 0 ? "base" : b.id || b.file.split("/").pop().replace(/\.png$/i, ""),
+      name: b.name || "Base", file: b.file, cat: BASE_SET,
+    }));
   }
   registerCustom();
 }

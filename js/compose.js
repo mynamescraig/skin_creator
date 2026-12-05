@@ -552,6 +552,82 @@ export function frontView(skin, slim = false) {
   return out;
 }
 
+// ---- Flat views from the other sides (same size as the front view, 16x32), for thumbnails
+// of parts that sit where the front can't show them (ears on the side of the head,
+// accessories on the back...). Box layout of each body part: [x, y, w, h, d] in the skin,
+// and where its overlay box starts.
+const BOXES = (aw) => ({
+  head: { at: [0, 0], over: [32, 0], w: 8, h: 8, d: 8 },
+  body: { at: [16, 16], over: [16, 32], w: 8, h: 12, d: 4 },
+  rArm: { at: [40, 16], over: [40, 32], w: aw, h: 12, d: 4 },
+  lArm: { at: [32, 48], over: [48, 48], w: aw, h: 12, d: 4 },
+  rLeg: { at: [0, 16], over: [0, 32], w: 4, h: 12, d: 4 },
+  lLeg: { at: [16, 48], over: [0, 48], w: 4, h: 12, d: 4 },
+});
+// a box's face in the skin: [x, y, w, h]
+function faceOf(b, face, layer) {
+  const [u, v] = layer ? b.over : b.at;
+  if (face === "front") return [u + b.d, v + b.d, b.w, b.h];
+  if (face === "back") return [u + 2 * b.d + b.w, v + b.d, b.w, b.h];
+  if (face === "top") return [u + b.d, v, b.w, b.d];
+  if (face === "right") return [u, v + b.d, b.d, b.h];            // the character's right side
+  return [u + b.d + b.w, v + b.d, b.d, b.h];                      // its left side
+}
+// view: "front" | "back" | "right" (seen from the character's right) | "left" | "top"
+function viewRegions(view, slim) {
+  if (view === "front") return frontRegions(slim);
+  const aw = slim ? 3 : 4, B = BOXES(aw), out = [];
+  // what's seen from that side, back to front, with where it goes in the 16x32 view
+  const layout = view === "top"   // from above: the head, with the shoulders either side
+    ? [["rArm", 4 - aw, 6], ["lArm", 12, 6], ["head", 4, 4]]
+    : view === "back"
+    ? [["head", 4, 0], ["body", 4, 8], ["lArm", 4 - aw, 8], ["rArm", 12, 8], ["lLeg", 4, 20], ["rLeg", 8, 20]]
+    : view === "right"
+      ? [["head", 4, 0], ["body", 6, 8], ["rLeg", 6, 20], ["rArm", 6, 8]]
+      : [["head", 4, 0], ["body", 6, 8], ["lLeg", 6, 20], ["lArm", 6, 8]];
+  for (const layer of [0, 1]) {
+    for (const [name, dx, dy] of layout) {
+      const [x, y, w, h] = faceOf(B[name], view, layer);
+      out.push([x, y, w, h, dx, dy]);
+    }
+  }
+  return out;
+}
+
+export function sideView(skin, slim = false, view = "front") {
+  const out = new Uint8ClampedArray(FRONT_W * FRONT_H * 4);
+  const tmp = new Uint8ClampedArray(out.length);
+  for (const [sx, sy, w, h, dx, dy] of viewRegions(view, slim)) {
+    tmp.fill(0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const s = ((sy + y) * SKIN_W + (sx + x)) * 4;
+        const d = ((dy + y) * FRONT_W + (dx + x)) * 4;
+        tmp[d] = skin[s]; tmp[d + 1] = skin[s + 1]; tmp[d + 2] = skin[s + 2]; tmp[d + 3] = skin[s + 3];
+      }
+    }
+    compositeOver(out, tmp);
+  }
+  return out;
+}
+
+// Where a part shows best: the view (front/back/right/left/top) where most of its pixels can be
+// seen, and the box around them there ({view, x, y, w, h} in that view), or null if none show.
+// part: the part's own pixels (alpha is all that matters).
+export function bestView(part, slim = false) {
+  let best = null;
+  for (const view of ["front", "back", "right", "left", "top"]) {
+    const px = sideView(part, slim, view);
+    let n = 0, x0 = FRONT_W, y0 = FRONT_H, x1 = -1, y1 = -1;
+    for (let y = 0; y < FRONT_H; y++) for (let x = 0; x < FRONT_W; x++) {
+      if (!px[(y * FRONT_W + x) * 4 + 3]) continue;
+      n++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    if (n && (!best || n > best.n)) best = { view, n, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  return best;
+}
+
 export function hasVisiblePixels(rgba) {
   for (let o = 3; o < rgba.length; o += 4) if (rgba[o] !== 0) return true;
   return false;

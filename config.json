@@ -7,7 +7,7 @@
   "scene": {"file": "scene/vyraj.bin.gz", "stand": [78.5, 74, 68.5], "facing": 0, "fog": "#1d1610", "fogDistance": 90, "dim": 0.9, "sky": "scene/sky/", "time": "local", "lantern": "scene/lantern.json", "shadow": "scene/shadow.png", "particles": "scene/vyraj.particles.json", "credit": {"text": "Map: Vyraj compact spawn", "link": "https://builtbybit.com/resources/vyraj-140x140-compact-spawn.26257/"}},
   "fallbacks": [{"part": "underwear", "palette": "linen", "unless": "style/bottoms"}],
   "paletteIcon": "assets/program/palette_swatch.png",
-  "basePalette": {"file": "assets/palettes/base.png", "name": "Base"},
+  "basePalette": [{"file": "assets/palettes/base.png", "name": "Base"}, {"file": "assets/palettes/base_black.png", "name": "Base Black"}],
   "shadower": {"file": "assets/palettes/shadower.png", "follows": "skin"},
   "skinRegions": {"head": "body/head", "torso": "body/body", "arms": "body/arms", "legs": "body/legs"},
   "paletteSets": {"skin": {"label": "Skin tones", "linked": true}, "clothing": {"label": "Clothing colours"}},
@@ -33,7 +33,7 @@
     {"key": "body/head", "label": "Head", "palettes": "skin", "required": true},
     {"key": "body/arms", "label": "Arms", "palettes": "skin", "required": true, "limbSides": "arms"},
     {"key": "body/legs", "label": "Legs", "palettes": "skin", "required": true, "limbSides": "legs"},
-    {"key": "body/ears", "label": "Ears", "palettes": "skin", "overHairTick": {"after": "body/hair"}},
+    {"key": "body/ears", "label": "Ears", "palettes": "skin", "thumb": {"view": "right", "crop": "head", "highlight": true}, "overHairTick": {"after": "body/hair"}},
     {"key": "body/markings", "label": "Markings", "multi": true, "slide": true, "mirror": true, "aboveShadows": true, "follows": "skin", "extraPalettes": ["skin"]},
     {"key": "body/eyes", "label": "Eyes", "heterochromia": true, "sclera": true, "shade": true, "position": {"min": -1, "max": 2}},
     {"key": "body/eyebrows", "label": "Eyebrows", "palettes": "body/hair", "shade": true, "shadowUnder": "body/eyes", "position": {"min": -2, "max": 2}, "sideSplit": true, "sidePart": true, "followsPosition": "body/eyes"},
@@ -47,6 +47,6 @@
     {"key": "style/outerwear", "label": "Outerwear", "palettes": "clothing"},
     {"key": "body/hair", "label": "Hair", "mirror": true, "shadowUnder": "body/eyes", "layers": {"highlights": {"label": "Highlights", "start": "lightest"}, "temples": {"label": "Temples", "start": "greyest"}}},
     {"key": "style/headwear", "label": "Headwear", "palettes": "clothing"},
-    {"key": "style/accessories", "label": "Accessories", "onTopTick": true, "limbOptions": true, "multi": true, "shade": true}
+    {"key": "style/accessories", "label": "Accessories", "thumb": "auto", "onTopTick": true, "limbOptions": true, "multi": true, "shade": true}
   ]
 }
