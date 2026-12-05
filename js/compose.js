@@ -446,6 +446,17 @@ const OVERLAY_OF = [
   [32, 48, 16, 16, 16, 0],   // left arm -> left sleeve
   [16, 48, 16, 16, -16, 0],  // left leg -> left trouser
 ];
+// Outer-layer pixels (as indices) sitting over this part's base-layer pixels: what an
+// "on top" part clears.
+export function overlayAboveIndices(px) {
+  const out = [];
+  for (const [x0, y0, w, h, dx, dy] of OVERLAY_OF) {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      if (px[(y * SKIN_W + x) * 4 + 3]) out.push((y + dy) * SKIN_W + x + dx);
+    }
+  }
+  return out;
+}
 // The outer layer always renders above the base layer in Minecraft, whatever order it
 // was drawn in. For "on top" parts (accessories), clear the outer-layer pixels that sit
 // over the part's base-layer pixels, so nothing drawn earlier can cover it.

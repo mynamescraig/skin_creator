@@ -479,3 +479,7 @@ dialog.maker::backdrop { background: rgba(8, 6, 4, 0.72); }
 .maker-row[hidden] { display: none; }
 .maker-tick { grid-column: 2 / 4; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .maker-tick input { accent-color: var(--gilt); width: 16px; height: 16px; margin: 0; }
+
+.import-skin { cursor: pointer; display: inline-flex; align-items: center; }
+.import-skin:focus-within { outline: 2px solid var(--gilt-bright); outline-offset: 2px; }
+.notice { max-width: min(560px, calc(100vw - 24px)); }

@@ -2,6 +2,7 @@ import * as C from "./compose.js";
 import { decodePNG, encodePNG } from "./png.js";
 import { initMusic } from "./music.js";
 import { CUSTOM_SET, MAX_CUSTOM, loadCustom, saveCustom, openMaker } from "./palettemaker.js";
+import { RECIPE_KEY, recipeText, readRecipe, rebuild, detectModel } from "./skinimport.js";
 import { createCheckOutAnimation } from "./animate.js";
 import { initPixelFx } from "./pixelfx.js";
 
@@ -684,7 +685,8 @@ function restore() {
       .filter((i) => findPart(cat, i.part))
       .map((i) => ({
         part: i.part,
-        pal: findPalette(i.pal) ? i.pal : defaultPalette(key),
+        // null = unpainted (drawn in its greys), which True random can pick; kept as is
+        pal: i.pal === null ? null : findPalette(i.pal) ? i.pal : defaultPalette(key),
         shade: Number.isInteger(i.shade) ? Math.max(-7, Math.min(7, i.shade)) : 0,
         offset: Number.isInteger(i.offset) && cat.position
           ? Math.max(cat.position.min, Math.min(cat.position.max, i.offset)) : 0,
@@ -1762,12 +1764,204 @@ function setModel(model) {
 // The download is encoded straight from the composed pixels (js/png.js), not read back
 // from the canvas, so privacy browsers can't nudge its colours. Canvas only as fallback.
 let lastSkin = null;
+// The recipe stored inside every downloaded skin, so importing the file brings the
+// character back exactly. Custom palettes it uses travel with it.
+function currentRecipe() {
+  const used = new Set();
+  JSON.stringify({ sel: state.sel, linked: state.linked }, (k, v) => {
+    if (v && typeof v === "object" && v.cat === CUSTOM_SET) used.add(v.id);
+    return v;
+  });
+  return {
+    v: 1, model: state.model, sel: state.sel, linked: state.linked, followPosition: state.followPosition,
+    custom: loadCustom().filter((p) => used.has(p.id)),
+  };
+}
+
 async function download() {
-  let blob = lastSkin ? await encodePNG(C.SKIN_W, C.SKIN_H, lastSkin).catch(() => null) : null;
+  let blob = lastSkin ? await encodePNG(C.SKIN_W, C.SKIN_H, lastSkin, { [RECIPE_KEY]: recipeText(currentRecipe()) }).catch(() => null) : null;
   if (!blob) blob = await new Promise((r) => skinCanvas.toBlob(r, "image/png"));
   const a = el("a", { href: URL.createObjectURL(blob), download: "excalibur_skin.png" });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- importing a skin ----------
+// Brief message in the top-centre (reuses the update notice's look); actions are buttons.
+function notice(text, actions = [], ms = 0) {
+  document.querySelector(".notice")?.remove();
+  const box = el("div", { class: "update-notice notice", role: "status" }, el("span", {}, text));
+  for (const [label, fn] of actions) box.append(el("button", { type: "button", class: "update-refresh", on: { click: () => { box.remove(); fn?.(); } } }, label));
+  document.body.append(box);
+  if (ms) setTimeout(() => box.remove(), ms);
+  return box;
+}
+
+// Load a saved recipe (same shape as what's kept in localStorage) as the current character.
+function applySaved(saved) {
+  if (Array.isArray(saved.custom) && saved.custom.length) {     // bring its custom palettes along
+    const list = loadCustom();
+    for (const p of saved.custom) if (p?.id && !list.some((x) => x.id === p.id) && list.length < MAX_CUSTOM) list.push(p);
+    saveCustom(list); registerCustom(); swatchCache.clear();
+  }
+  state.sel = {}; state.focus = {}; state.linked = {}; state.followPosition = true;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ model: saved.model, sel: saved.sel, linked: saved.linked || {},
+      followPosition: saved.followPosition, active: state.active }));
+  } catch { /* storage blocked */ }
+  restore();
+  ensureRequired();
+  pendingReaction = "*";
+  changed();
+}
+
+async function importSkin(file) {
+  let im = null;
+  try {
+    const buf = await file.arrayBuffer();
+    im = await decodePNG(buf).catch(() => null);
+    if (!im) {
+      const bmp = await createImageBitmap(new Blob([buf]));
+      im = readPixels(bmp, bmp.width, bmp.height);
+    }
+  } catch { im = null; }
+  if (!im) return notice("That file isn't an image the creator can read.", [["OK"]]);
+  if (im.w !== 64 || im.h !== 64) return notice(`Skins are 64×64 pixels; this image is ${im.w}×${im.h}.`, [["OK"]]);
+
+  const recipe = readRecipe(im.text);
+  if (recipe) { applySaved(recipe); return notice("Skin loaded.", [], 3500); }
+
+  const progress = notice("Rebuilding the skin from its pixels…");
+  const savedModel = state.model, savedFollow = state.followPosition;
+  let res;
+  try {
+    state.model = detectModel(im.data);     // part pixels (slim arms) follow the skin's model
+    res = await rebuild(im.data, await importContext(), (f) => {
+      progress.firstChild.textContent = `Rebuilding the skin from its pixels… ${Math.round(f * 100)}%`;
+    });
+  } catch (err) { console.warn(err); res = { ok: false }; }
+  finally { state.model = savedModel; state.followPosition = savedFollow; }
+  progress.remove();
+  if (res?.ok) { applySaved(res.result); return notice("Skin rebuilt from its pixels: an exact match.", [], 4000); }
+  const why = res?.diff ? `the closest match is ${res.diff} pixel${res.diff > 1 ? "s" : ""} off` : "parts of it don't match anything here";
+  notice(`This skin can't be rebuilt exactly (${why}). It may not have been made with the creator, or was edited afterwards.`, [["OK"]]);
+}
+
+// Everything the solver needs to know about how the creator draws.
+async function importContext() {
+  const slim = () => state.model === "slim";
+  const scleraKey = parseInt((config.sclera?.key ?? "#ff0000").replace("#", ""), 16);
+  const white = fixedColors.get(scleraKey);
+  const allPalettes = new Map();
+  for (const { ref, colors } of await importPalettes(cats[0])) allPalettes.set(`${ref.cat}/${ref.id}`, colors);
+  return {
+    cats, partPixels,
+    partLayers: async (part) => (await Promise.all(Object.entries(part.layers || {}).map(async ([name, art]) =>
+      ({ name, px: await partPixels({ classic: art.file, slim: art.file, v: art.v }) })))).filter((l) => l.px),
+    palettesFor: importPalettes, allPalettes,
+    ownSets: (cat) => [paletteSet(cat.key), ...(cat.extraPalettes || []), BASE_SET, CUSTOM_SET],
+    lut, isGrey: C.isGrey, fixed: fixedColors, shadow: shadowerSlots,
+    scleraKey, defaultSclera: white ? (white[0] << 16) | (white[1] << 8) | white[2] : 0xffffff,
+    scleraColor: (colors, shade) => {   // as scleraFixed()
+      const avg = averageColor(colors);
+      const end = shade < 0 ? colors[0] : colors[colors.length - 1];
+      const t = Math.min(1, Math.abs(shade) / MAX_SHADE);
+      return end ? avg.map((v, i) => Math.round(v + (end[i] - v) * t)) : avg;
+    },
+    mirror: (px) => C.mirrorSkin(px, slim()),
+    face: (px, dy) => C.shiftWithinRects(px, dy),
+    halves: (px) => C.splitFaceHalves(px),
+    slide: (px, dy) => C.shiftAlongBands(px, dy, slim()),
+    slideRange: (px) => C.bandShiftRange(px, slim()),
+    limb: (px, dy) => C.shiftLimbs(px, dy, slim()),
+    limbRange: (px) => C.limbShiftRange(px),
+    oneSided: (px) => C.oneSidedLimbs(px),
+    limbSide: (px, mode, other) => C.moveLimbSide(px, mode, slim(), other),
+    limbHalves: (px, kind) => C.splitLimbs(px, kind),
+    overlayAbove: (px) => C.overlayAboveIndices(px),
+    // draw a candidate exactly as it would look once loaded (its own model, eyebrow
+    // setting and shared skin tone, which "match skin tone" parts and shadows take)
+    compose: async (sel, { model, followPosition, linked }) => {
+      const m = state.model, f = state.followPosition, l = state.linked;
+      state.model = model; state.followPosition = followPosition; state.linked = linked || {};
+      try { return await composeSelection(sel); } finally { state.model = m; state.followPosition = f; state.linked = l; }
+    },
+    tidy: tidyRebuilt,
+  };
+}
+
+// Palettes to try for a category: its own set first, then every other set, Base and the
+// player's own.
+const importPaletteCache = new Map();
+function importPalettes(cat) {
+  const own = paletteSet(cat.key);
+  if (importPaletteCache.has(own)) return importPaletteCache.get(own);
+  const sets = [own, ...(cat.extraPalettes || []), ...Object.keys(paletteCats).filter((k) => k !== own)];
+  const seen = new Set(), list = [];
+  for (const set of sets) for (const p of paletteCats[set] || []) {
+    const key = `${p.cat ?? set}/${p.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({ p, ref: { cat: p.cat ?? set, id: p.id } });
+  }
+  const ready = Promise.all(list.map(async (x) => ({ ref: x.ref, colors: await colorsOf(x.p) })));
+  importPaletteCache.set(own, ready);
+  return ready;
+}
+
+// Turn the solver's picks into a proper selection: the shared skin tone where the body
+// parts agree ("Individual skin tone" where they don't), "Match skin tone" for parts
+// that follow it, and eyebrow heights relative to the eyes.
+function tidyRebuilt({ model, sel, followPosition }) {
+  const out = JSON.parse(JSON.stringify(sel));
+  const skinSet = SKIN_SET();
+  const skinCats = cats.filter((c) => paletteSet(c.key) === skinSet && isLinked(c.key));
+  const votes = new Map();
+  for (const c of skinCats) for (const it of out[c.key] || []) {
+    if (!it.pal) continue;
+    const k = JSON.stringify(it.pal);
+    votes.set(k, (votes.get(k) || 0) + (c.required ? 10 : 1));
+  }
+  const top = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
+  const linked = top ? JSON.parse(top[0]) : null;
+  for (const c of skinCats) for (const it of out[c.key] || []) {
+    if (!it.pal) it.pal = linked;
+    const leftDiffers = it.palL && !sameRef(it.palL, it.pal);
+    if (linked && sameRef(it.pal, linked) && !leftDiffers) { it.pal = linked; delete it.ownTone; delete it.palL; }
+    else {
+      it.ownTone = true;
+      if (leftDiffers) it.sideTones = true; else delete it.palL;
+    }
+  }
+  for (const c of cats) for (const it of out[c.key] || []) {
+    if (!it.pal && !c.required) it.pal = defaultPalette(c.key);
+    if (c.follows && linked && it.pal && sameRef(it.pal, linked)) it.pal = { follow: c.follows };
+  }
+  // Eyebrows were found at absolute heights; with "move with the eyes" on, store them
+  // relative to the eyes when that stays within the slider's range.
+  let follow = followPosition;
+  for (const c of cats.filter((x) => x.followsPosition && x.position)) {
+    const [eR, eL] = sideOffsets(out, c.followsPosition);
+    for (const it of out[c.key] || []) {
+      const r = (it.offset || 0) - eR, l = (it.offset2 ?? it.offset ?? 0) - eL;
+      const inRange = (v) => v >= c.position.min && v <= c.position.max;
+      if (!inRange(r) || !inRange(l)) { follow = false; continue; }
+      it.offset = r;
+      if (l !== r) { it.sideSplit = true; it.offset2 = l; } else { delete it.sideSplit; delete it.offset2; }
+    }
+  }
+  if (!follow) {   // keep every eyebrow at its absolute height instead
+    for (const c of cats.filter((x) => x.followsPosition)) for (const it of out[c.key] || []) {
+      const orig = (sel[c.key] || []).find((x) => x.part === it.part);
+      if (!orig) continue;
+      // (kept within the slider's range, exactly as loading it would)
+      const clamp = (v) => (c.position ? Math.max(c.position.min, Math.min(c.position.max, v)) : 0);
+      it.offset = clamp(orig.offset || 0);
+      if (orig.offset2 !== undefined && orig.offset2 !== orig.offset) { it.sideSplit = true; it.offset2 = clamp(orig.offset2); }
+      else { delete it.sideSplit; delete it.offset2; }
+    }
+  }
+  return { model, sel: out, linked: linked ? { [skinSet]: linked } : {}, followPosition: follow };
 }
 
 // ← → cycle options, ↑ ↓ move between steps (unless typing in a field).
@@ -1899,6 +2093,11 @@ async function init() {
   $("#btn-download").addEventListener("click", download);
   initMusic(config.music, { versioned: (p) => p });
   $("#btn-random").addEventListener("click", randomise);
+  $("#import-file")?.addEventListener("change", (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) importSkin(f);
+  });
   $("#btn-reset").addEventListener("click", reset);
   $("#btn-prev").addEventListener("click", () => cycle(-1));
   $("#btn-next").addEventListener("click", () => cycle(1));

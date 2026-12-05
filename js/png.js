@@ -23,7 +23,7 @@ export async function decodePNG(buffer) {
   if (b.length < 33 || SIG.some((v, i) => b[i] !== v)) return null;
   const dv = new DataView(buffer instanceof ArrayBuffer ? buffer : b.buffer);
   let w = 0, h = 0, depth = 0, type = 0, interlace = 0, plte = null, trns = null;
-  const idat = [];
+  const idat = [], text = {};
   for (let p = 8; p + 8 <= b.length;) {
     const len = dv.getUint32(p), name = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
     const body = b.subarray(p + 8, p + 8 + len);
@@ -31,6 +31,10 @@ export async function decodePNG(buffer) {
     else if (name === "PLTE") plte = body;
     else if (name === "tRNS") trns = body;
     else if (name === "IDAT") idat.push(body);
+    else if (name === "tEXt") {                 // keyword \0 text (Latin-1; we store ASCII JSON)
+      const z = body.indexOf(0);
+      if (z > 0) text[String.fromCharCode(...body.subarray(0, z))] = new TextDecoder("latin1").decode(body.subarray(z + 1));
+    }
     else if (name === "IEND") break;
     p += 12 + len;
   }
@@ -74,7 +78,7 @@ export async function decodePNG(buffer) {
       data[o + 3] = trns && trns.length >= 2 && px[s] === trns[1] ? 0 : 255;
     } else { data[o] = data[o + 1] = data[o + 2] = px[s]; data[o + 3] = px[s + 1]; }
   }
-  return { w, h, data };
+  return { w, h, data, text };
 }
 
 const CRC = (() => {
@@ -88,8 +92,9 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-// RGBA pixels -> PNG Blob (8-bit RGBA, no filtering), or null if unsupported.
-export async function encodePNG(w, h, rgba) {
+// RGBA pixels -> PNG Blob (8-bit RGBA, no filtering), or null if unsupported. text: optional
+// { keyword: string } stored as tEXt chunks (ASCII only), e.g. the recipe of a skin.
+export async function encodePNG(w, h, rgba, text = {}) {
   if (typeof CompressionStream === "undefined") return null;
   const stride = w * 4, raw = new Uint8Array(h * (stride + 1));
   for (let y = 0; y < h; y++) raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
@@ -103,6 +108,8 @@ export async function encodePNG(w, h, rgba) {
   };
   const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer);
   dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 6;
-  return new Blob([new Uint8Array(SIG), chunk("IHDR", ihdr), chunk("IDAT", await zlib(raw, false)), chunk("IEND", new Uint8Array())],
+  const texts = Object.entries(text).map(([k, v]) =>
+    chunk("tEXt", new Uint8Array([...k, "\0", ...v].join("").split("").map((c) => c.charCodeAt(0) & 255))));
+  return new Blob([new Uint8Array(SIG), chunk("IHDR", ihdr), ...texts, chunk("IDAT", await zlib(raw, false)), chunk("IEND", new Uint8Array())],
     { type: "image/png" });
 }
