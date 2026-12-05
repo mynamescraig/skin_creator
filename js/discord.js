@@ -115,6 +115,16 @@ async function unsqueeze(code) {
   return new TextDecoder().decode(bytes);
 }
 
+// A link to download.html with the finished skin in it (#png=<base64url PNG>): the browser
+// saves it as soon as it opens, without loading the whole creator.
+export async function pngLink(blob) {
+  const base = cfg?.webUrl || "https://excaliburmc.net/skin_creator/";
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return `${base}download.html#png=${btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
+
 export async function recipeLink(recipe) {
   const base = cfg?.webUrl || "https://excaliburmc.net/skin_creator/";
   return `${base}#recipe=${await squeeze(JSON.stringify(recipe))}`;
