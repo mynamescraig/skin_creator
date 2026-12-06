@@ -16,14 +16,17 @@
 const params = new URLSearchParams(location.search);
 export const inDiscord = params.has("frame_id") && params.has("instance_id");
 export const discordPlatform = params.get("platform");   // "desktop" / "mobile"
+// set straight away (this module loads before the page is laid out), so nothing jumps
+if (inDiscord) {
+  document.documentElement.classList.add("in-discord");
+  if (discordPlatform === "mobile") document.documentElement.classList.add("in-discord-mobile");
+}
 
-let sdk = null, cfg = null;
+let sdk = null, cfg = null, sdkReady = Promise.resolve(null);
 
 export async function startDiscord(config) {
   cfg = config || {};
   if (!inDiscord) return null;
-  document.documentElement.classList.add("in-discord");
-  if (discordPlatform === "mobile") document.documentElement.classList.add("in-discord-mobile");
   // other sites' links: open in the browser (a normal link can't leave Discord's frame)
   document.addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]");
@@ -33,20 +36,27 @@ export async function startDiscord(config) {
     e.preventDefault();
     openExternal(url.href);
   }, true);
-  if (!cfg.clientId) {
-    console.warn("Discord Activity: set discord.clientId in config.json to the Discord application's ID");
+  // The application's ID: from config, or from the address Discord serves Activities on
+  // (https://<application id>.discordsays.com), so it works without setting it.
+  const fromHost = /^(\d{15,25})\.discordsays\.com$/.exec(location.hostname)?.[1];
+  const clientId = cfg.clientId || fromHost;
+  if (!clientId) {
+    console.warn("Discord Activity: no application ID (set discord.clientId in config.json)");
     return null;
   }
-  try {
-    const { DiscordSDK } = await import("../vendor/discord-sdk.js");
-    sdk = new DiscordSDK(cfg.clientId);
-    await sdk.ready();
-    return sdk;
-  } catch (err) {
-    console.warn("Discord SDK unavailable", err);
-    sdk = null;
-    return null;
-  }
+  sdkReady = (async () => {
+    try {
+      const { DiscordSDK } = await import("../vendor/discord-sdk.js");
+      const s = new DiscordSDK(clientId);
+      await s.ready();
+      sdk = s;
+      return s;
+    } catch (err) {
+      console.warn("Discord SDK unavailable", err);
+      return null;
+    }
+  })();
+  return sdkReady;
 }
 
 // Another site's address as it's reached from inside Discord (through a URL mapping).
@@ -61,9 +71,32 @@ export function mapUrl(url) {
   return url;
 }
 
-export function openExternal(url) {
-  if (sdk) return sdk.commands.openExternalLink({ url }).catch((err) => console.warn("Couldn't open link", err));
-  window.open(url, "_blank", "noopener");
+// Open a link in the browser. Inside Discord this goes through Discord (it asks the player
+// first); true if it went, false if it couldn't (then the caller can offer the link instead).
+export async function openExternal(url) {
+  if (!inDiscord) { window.open(url, "_blank", "noopener"); return true; }
+  const s = sdk || await sdkReady;
+  if (!s) return false;
+  try {
+    const res = await s.commands.openExternalLink({ url });
+    return res?.opened !== false;
+  } catch (err) {
+    console.warn("Couldn't open link", err);
+    return false;
+  }
+}
+
+// Put text on the clipboard (Discord's frame may refuse; then false).
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  try {
+    const ta = Object.assign(document.createElement("textarea"), { value: text });
+    ta.style.cssText = "position:fixed;opacity:0";
+    document.body.append(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch { return false; }
 }
 
 // ---- a skin's recipe in a link: "<web address>#recipe=<compressed, base64url JSON>"
@@ -83,6 +116,16 @@ async function unsqueeze(code) {
   let bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   if (kind === "z") bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
   return new TextDecoder().decode(bytes);
+}
+
+// A link to download.html with the finished skin in it (#png=<base64url PNG>): the browser
+// saves it as soon as it opens, without loading the whole creator.
+export async function pngLink(blob) {
+  const base = cfg?.webUrl || "https://excaliburmc.net/skin_creator/";
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return `${base}download.html#png=${btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 }
 
 export async function recipeLink(recipe) {

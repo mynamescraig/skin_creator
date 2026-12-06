@@ -1,7 +1,7 @@
 import * as C from "./compose.js";
 import { decodePNG, encodePNG } from "./png.js";
 import { initMusic } from "./music.js";
-import { startDiscord, inDiscord, mapUrl, openExternal, recipeLink, recipeFromAddress } from "./discord.js";
+import { startDiscord, inDiscord, mapUrl, openExternal, copyText, pngLink, recipeFromAddress } from "./discord.js";
 import { CUSTOM_SET, MAX_CUSTOM, loadCustom, saveCustom, openMaker } from "./palettemaker.js";
 import { RECIPE_KEY, recipeText, readRecipe, rebuild, detectModel } from "./skinimport.js";
 import { startScene } from "./scene.js";
@@ -1866,17 +1866,36 @@ function currentRecipe() {
   };
 }
 
+// The skin as a PNG file (with its recipe inside, so Import skin can rebuild it exactly).
+async function skinPNG(withRecipe = true) {
+  const meta = withRecipe ? { [RECIPE_KEY]: recipeText(currentRecipe()) } : undefined;
+  let blob = lastSkin ? await encodePNG(C.SKIN_W, C.SKIN_H, lastSkin, meta).catch(() => null) : null;
+  if (!blob) blob = await new Promise((r) => skinCanvas.toBlob(r, "image/png"));
+  return blob;
+}
+
+// Longest link to hand Discord; past this the recipe is left out of the PNG to keep it short.
+const MAX_LINK = 7500;
+
 async function download() {
-  // Inside Discord a file can't be saved from its frame: open the creator in the browser with
-  // this skin loaded, ready to download there.
+  // Inside Discord a file can't be saved from its frame: the browser opens a small page with
+  // the finished PNG in its link, which saves it straight away.
   if (inDiscord) {
-    const link = await recipeLink(currentRecipe());
-    notice("Opening the creator in your browser, with this skin, to download it there…", [], 5000);
-    openExternal(link);
+    let link = await pngLink(await skinPNG());
+    if (link.length > MAX_LINK) link = await pngLink(await skinPNG(false));
+    if (await openExternal(link)) {
+      notice("Your skin is downloading in your browser.", [], 5000);
+    } else {
+      // Discord wouldn't open it: hand over the link instead
+      const copied = await copyText(link);
+      notice(copied
+        ? "Couldn't open your browser from Discord. The link to this skin is copied: paste it into your browser to download it."
+        : "Couldn't open your browser from Discord. Open excaliburmc.net/skin_creator in your browser to make and download it there.",
+      copied ? [["Copy again", () => copyText(link)], ["OK"]] : [["OK"]]);
+    }
     return;
   }
-  let blob = lastSkin ? await encodePNG(C.SKIN_W, C.SKIN_H, lastSkin, { [RECIPE_KEY]: recipeText(currentRecipe()) }).catch(() => null) : null;
-  if (!blob) blob = await new Promise((r) => skinCanvas.toBlob(r, "image/png"));
+  const blob = await skinPNG();
   const a = el("a", { href: URL.createObjectURL(blob), download: "excalibur_skin.png" });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
