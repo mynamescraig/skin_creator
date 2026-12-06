@@ -399,8 +399,11 @@ export const POSES = {
   tpose: { label: "T-pose", pose: P({ lArmZ: Math.PI / 2, rArmZ: -Math.PI / 2 }) },
   hips: { label: "Hands on hips", pose: P({ lArmZ: 0.75, rArmZ: -0.75, lArmX: 0.25, rArmX: 0.25, lArmY: -1.3, rArmY: 1.3 }) },
   crossed: { label: "Arms crossed", pose: P({ lArmX: -1.25, rArmX: -1.15, lArmZ: -0.75, rArmZ: 0.75, lArmY: 0.2, rArmY: -0.2, headX: -0.05 }) },
-  salute: { label: "Salute", pose: P({ rArmX: -2.4, rArmZ: 0.45, rArmY: 0.5, headX: -0.05 }) },
-  think: { label: "Thinking", pose: P({ rArmX: -2.0, rArmZ: 0.55, rArmY: 0.3, lArmX: -0.9, lArmZ: -0.55, headX: 0.2, headZ: 0.12, headY: -0.15 }) },
+  // Salute and Thinking: Minecraft's arm is one straight 12 px block, so a hand can't bend
+  // back to the brow or chin without the arm going through the head. Salute raises the arm
+  // up beside the head; Thinking rests the forearm under the chin.
+  salute: { label: "Salute", pose: P({ rArmX: -2.6, rArmZ: -0.1, rArmY: -0.05, headX: -0.05 }) },
+  think: { label: "Thinking", pose: P({ rArmX: -1.6, rArmZ: 0.2, rArmY: -1.5, lArmX: -0.9, lArmZ: -0.55, headX: 0.2, headZ: 0.12, headY: -0.15 }) },
   point: { label: "Pointing", pose: P({ rArmX: -1.5, rArmZ: 0.05, headY: -0.1, turn: 0.1 }) },
   victory: { label: "Victory", pose: P({ lArmX: -0.15, rArmX: -0.15, lArmZ: 2.6, rArmZ: -2.6, headX: -0.25 }) },
   zombie: { label: "Zombie", pose: P({ lArmX: -1.5, rArmX: -1.5, lArmZ: 0.05, rArmZ: -0.05, headX: 0.1 }) },
