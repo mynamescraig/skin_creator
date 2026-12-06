@@ -131,6 +131,10 @@ export function createArmor(viewer, base) {
       const mesh = new Mesh(geo, mat);
       mesh.scale.set((w + 2 * grow) * (mirror ? -1 : 1), h + 2 * grow, d + 2 * grow);
       mesh.position.set(...off);
+      // The legs overlap (skinview3d puts them at x = ±1.9), so the two boots' (and leggings')
+      // front, back and bottom faces share planes and flicker. Same fix as the skin's leg layer:
+      // the right leg's piece moves 0.02 px forward and down, its size unchanged.
+      if (part === "rightLeg") { mesh.position.z += 0.02; mesh.position.y -= 0.02; }
       mesh.name = `armor-${slot}`;
       skin[part].add(mesh);
       return mesh;
