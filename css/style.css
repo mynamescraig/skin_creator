@@ -614,13 +614,14 @@ dialog.maker::backdrop { background: rgba(8, 6, 4, 0.72); }
   background: none; border: 1px solid transparent; color: var(--bone); text-align: left;
   font-family: var(--display); font-size: 16px;
 }
-.model-pick::before {
-  content: ""; width: 8px; height: 8px; flex: none; transform: rotate(45deg);
-  border: 1px solid var(--gilt-faint);
+.model-pick::before {   /* the rail's pixel-art diamonds */
+  content: ""; width: 15px; height: 15px; flex: none;
+  background: url("../assets/program/rail_empty.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
 }
 .model-pick:hover { border-color: var(--gilt-faint); }
 .model-pick[aria-checked="true"] { color: var(--gilt-bright); background: #3f302a; border-color: var(--gilt-faint); }
-.model-pick[aria-checked="true"]::before { background: var(--gilt); border-color: var(--gilt); }
+.model-pick[aria-checked="true"]::before { background-image: url("../assets/program/rail_active.png"); }
 .model-loop { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ash); white-space: nowrap; }
 .model-loop input { accent-color: var(--gilt); margin: 0; }
 .model-sub { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--gilt-faint); }

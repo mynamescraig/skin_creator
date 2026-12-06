@@ -2246,7 +2246,8 @@ function setupModelSettings() {
     if (on) render();
   };
   btn.addEventListener("click", (e) => { e.stopPropagation(); open(panel.hidden); });
-  document.addEventListener("click", (e) => { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) open(false); });
+  // (a pick redraws the list, so the clicked button may already be gone: go by the click's path)
+  document.addEventListener("click", (e) => { if (!panel.hidden && !e.composedPath().includes(panel) && e.target !== btn) open(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { open(false); btn.focus(); } });
 }
 
@@ -2257,7 +2258,8 @@ function setupMenu() {
   const open = (on) => { bar.classList.toggle("menu-open", on); btn.setAttribute("aria-expanded", String(on)); };
   btn.addEventListener("click", (e) => { e.stopPropagation(); open(!bar.classList.contains("menu-open")); });
   document.addEventListener("click", (e) => {
-    if (bar.classList.contains("menu-open") && !menu.contains(e.target) && !btn.contains(e.target)) open(false);
+    const path = e.composedPath();   // (the clicked thing may have been redrawn away already)
+    if (bar.classList.contains("menu-open") && !path.includes(menu) && !path.includes(btn)) open(false);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && bar.classList.contains("menu-open")) { open(false); btn.focus(); }
