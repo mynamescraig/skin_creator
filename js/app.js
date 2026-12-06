@@ -441,7 +441,11 @@ async function composeSelection(sel) {
   const key = shadowerSlots
     ? { slots: shadowerSlots, colors: await paletteColors({ follow: config.shadower.follows }), regions }
     : null;
-  return C.composeSkin(layers, lut, fixedColors, key);
+  const skin = C.composeSkin(layers, lut, fixedColors, key);
+  // "Inflate chest" (a tick on the torso): the chest pushed out onto the outer layer
+  const chest = cats.find((c) => c.inflateChest);
+  if (chest && (sel[chest.key] || []).some((i) => i.inflateChest)) C.inflateChest(skin);
+  return skin;
 }
 
 // ---------- actions ----------
@@ -710,6 +714,7 @@ function restore() {
         })) : undefined,
         onTop: !!(cat.onTopTick && i.onTop),
         overHair: !!(cat.overHair && i.overHair),
+        inflateChest: !!(cat.inflateChest && i.inflateChest),
         limbMode: cat.limbSides0 && ["swap", "copy"].includes(i.limbMode) ? i.limbMode : undefined,
         limbOffset: cat.limbPosition && Number.isInteger(i.limbOffset) ? Math.max(-11, Math.min(11, i.limbOffset)) : 0,
         limbOffset2: cat.limbPosition && Number.isInteger(i.limbOffset2) ? Math.max(-11, Math.min(11, i.limbOffset2)) : undefined,
@@ -1344,6 +1349,16 @@ function overHairControl(item) {
     el("label", { class: "hetero-label", for: "over-hair-tick" }, box, el("span", {}, "Show over hair")));
 }
 
+// "Inflate chest": the chest stands out from the torso (copied onto the outer layer).
+function inflateChestControl(item) {
+  const box = el("input", {
+    type: "checkbox", id: "inflate-chest-tick", checked: !!item.inflateChest,
+    on: { change: () => { item.inflateChest = box.checked; changed(); } },
+  });
+  return el("div", { class: "hetero" },
+    el("label", { class: "hetero-label", for: "inflate-chest-tick" }, box, el("span", {}, "Inflate chest")));
+}
+
 // "Show on top": this accessory renders above everything, including outer-layer parts
 // like beards that would otherwise cover it. Off by default (a necklace sits under a beard).
 function onTopControl(item) {
@@ -1640,6 +1655,7 @@ function renderPalettes() {
   if (cat.slide) box.append(slideControl(cat, item));
   if (cat.layers) box.append(partLayersControl(cat, item, own, ownKey));
   if (cat.onTopTick) box.append(onTopControl(item));
+  if (cat.inflateChest) box.append(inflateChestControl(item));
   if (cat.overHair) box.append(overHairControl(item));
   if (cat.limbSides0) box.append(limbSideControl(cat, item));
   if (cat.limbPosition) box.append(limbPositionControl(cat, item));
@@ -2246,6 +2262,7 @@ function buildCategories() {
       aboveShadows: !!cfg.aboveShadows,
       layers: cfg.layers || null,
       onTopTick: !!cfg.onTopTick,
+      inflateChest: !!cfg.inflateChestTick,
       shadowFromBelow: !!cfg.shadowFromBelow,
       overHair: cfg.overHairTick ? cfg.overHairTick.after || "body/hair" : null,
       limbSides0: !!cfg.limbOptions,
