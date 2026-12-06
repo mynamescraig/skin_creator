@@ -7,6 +7,7 @@ import { RECIPE_KEY, recipeText, readRecipe, rebuild, detectModel } from "./skin
 import { startScene } from "./scene.js";
 import { ditherFrames } from "./dither.js";
 import { createCheckOutAnimation, ANIMATIONS, POSES } from "./animate.js";
+import { createProps } from "./props.js";
 import { initPixelFx } from "./pixelfx.js";
 
 const STORAGE_KEY = "excalibur-skin-creator:v1";
@@ -1802,6 +1803,12 @@ function setupViewer() {
     motion = createCheckOutAnimation(skinview3d);
     viewer.animation = motion.animation;
     applyModelMode();
+    if (config.props) {
+      props = createProps(viewer, config.props, { holdingPose });
+      const draw = viewer.render.bind(viewer);
+      viewer.render = () => { props.armPose(); draw(); };
+      for (const side of ["right", "left"]) if (modelSettings.props[side]) props.set(side, modelSettings.props[side]);
+    }
     // The legs overlap slightly (skinview3d puts them at x = ±1.9), so along that strip
     // their front, back and bottom faces share a plane and flicker ("z-fighting"), as in
     // vanilla. Break the tie on the right leg without changing how big it looks: the skin
@@ -2198,9 +2205,14 @@ const LOOP_DEFAULTS = { walk: true, run: true, jump: false, punch: false, sword:
 let modelSettings = (() => {
   try {
     const m = JSON.parse(localStorage.getItem(MODEL_KEY)) || {};
-    return { kind: m.kind === "pose" ? "pose" : "anim", name: m.name || "idle", loops: { ...LOOP_DEFAULTS, ...(m.loops || {}) } };
-  } catch { return { kind: "anim", name: "idle", loops: { ...LOOP_DEFAULTS } }; }
+    return { kind: m.kind === "pose" ? "pose" : "anim", name: m.name || "idle", loops: { ...LOOP_DEFAULTS, ...(m.loops || {}) },
+      props: { right: m.props?.right || null, left: m.props?.left || null } };
+  } catch { return { kind: "anim", name: "idle", loops: { ...LOOP_DEFAULTS }, props: { right: null, left: null } }; }
 })();
+let props = null;   // hand-held props (js/props.js)
+// Arms holding a prop hang like Minecraft's "holding an item" only in the plain animations
+// (punches, sword swings and poses move the arm themselves).
+const holdingPose = () => modelSettings.kind === "anim" && ["idle", "walk", "run", "jump"].includes(modelSettings.name);
 const saveModel = () => { try { localStorage.setItem(MODEL_KEY, JSON.stringify(modelSettings)); } catch { /* fine */ } };
 function applyModelMode() {
   const { kind, name, loops } = modelSettings;
@@ -2210,7 +2222,7 @@ function applyModelMode() {
 function setupModelSettings() {
   const btn = $("#btn-model"), panel = $("#model-panel");
   if (!btn || !panel) return;
-  const anims = $("#model-anims"), poses = $("#model-poses"), now = $("#model-now");
+  const anims = $("#model-anims"), poses = $("#model-poses"), now = $("#model-now"), hands = $("#model-props");
   const label = () => (modelSettings.kind === "pose" ? POSES : ANIMATIONS)[modelSettings.name]?.label || "Idle";
   const pick = (kind, name) => {
     modelSettings.kind = kind; modelSettings.name = name; saveModel();
@@ -2240,10 +2252,44 @@ function setupModelSettings() {
     now.textContent = label();
   }
   render();
+
+  // Props: for each hand, what kind of thing (Sword, Axe, Shield...) and which one
+  // (material or named model). { right: id | null, left: id | null }
+  async function renderProps() {
+    if (!hands || !props) return;
+    let index;
+    try { index = await props.index(); } catch { hands.replaceChildren(el("p", { class: "hint" }, "Props couldn't load.")); return; }
+    const groupOf = (id) => index.groups.find((g) => g.variants.some((v) => v.id === id));
+    hands.replaceChildren();
+    for (const [side, title] of [["right", "Right hand"], ["left", "Left hand"]]) {
+      const id = modelSettings.props[side];
+      const g = id && groupOf(id);
+      const kind = el("select", { "aria-label": `${title}: item` },
+        el("option", { value: "" }, "Nothing"),
+        ...index.groups.map((x) => el("option", { value: x.id, selected: g?.id === x.id }, x.label)));
+      const which = el("select", { "aria-label": `${title}: which`, hidden: !g },
+        ...(g ? g.variants.map((v) => el("option", { value: v.id, selected: v.id === id }, v.label)) : []));
+      const choose = (newId) => {
+        modelSettings.props[side] = newId || null; saveModel();
+        props.set(side, newId || null);
+        renderProps();
+      };
+      kind.addEventListener("change", () => {
+        const ng = index.groups.find((x) => x.id === kind.value);
+        // keep the material when switching kind (Diamond sword -> Diamond axe) where there is one
+        const curLabel = g?.variants.find((v) => v.id === id)?.label;
+        const pickV = ng && (ng.variants.find((v) => v.label === curLabel) || ng.variants.find((v) => /diamond/i.test(v.id)) || ng.variants[0]);
+        choose(pickV?.id);
+      });
+      which.addEventListener("change", () => choose(which.value));
+      hands.append(el("div", { class: "model-hand" }, el("span", {}, title), kind, which));
+    }
+  }
+  renderProps();
   const open = (on) => {
     panel.hidden = !on;
     btn.setAttribute("aria-expanded", String(on));
-    if (on) render();
+    if (on) { render(); renderProps(); }
   };
   btn.addEventListener("click", (e) => { e.stopPropagation(); open(panel.hidden); });
   // (a pick redraws the list, so the clicked button may already be gone: go by the click's path)
