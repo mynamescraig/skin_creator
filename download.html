@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex">
   <title>Your Excalibur skin</title>
   <!-- Discord's "Download skin" opens this page in the browser with the finished skin in the
-       link (#png=<base64url PNG>): it saves it straight away and tries to close itself. -->
+       link (#png=<base64url PNG>): it saves it straight away. It stays open until the player
+       taps Done (browsers don't say when a download has finished, so it can't know). -->
   <style>
     @font-face { font-family: "Excalifont"; src: url("Excalifont-Normal.otf") format("opentype"); font-display: swap; }
     html, body { margin: 0; height: 100%; background: #1d1610; color: #e9dcc0; font-family: "Excalifont", Georgia, serif; }
@@ -23,11 +24,12 @@
   <main>
     <img id="preview" alt="Your skin" hidden>
     <h1 id="title">Your skin is downloading</h1>
-    <p id="msg">You can close this tab.</p>
+    <p id="msg">Check it's saved, then tap Done. If it didn't save, tap Download again.</p>
     <div class="row">
-      <a id="again" class="btn" href="#" hidden>Download again</a>
-      <a class="btn quiet" href="./">Open the skin creator</a>
+      <a id="done" class="btn" href="#" hidden>Done</a>
+      <a id="again" class="btn quiet" href="#" hidden>Download again</a>
     </div>
+    <a class="btn quiet" href="./">Open the skin creator</a>
   </main>
   <script>
     (function () {
@@ -60,12 +62,19 @@
       again.hidden = false;
       again.addEventListener("click", (e) => { e.preventDefault(); save(); });
       save();
-      // Browsers only let a page close a tab that a script opened; when this one was opened
-      // from Discord that usually isn't allowed, so the page stays with a note instead.
-      setTimeout(() => {
+      // Done closes the tab where the browser allows it (a page may only close a tab it was
+      // opened into by a link or script); otherwise it says the tab can be closed.
+      const done = document.getElementById("done");
+      done.hidden = false;
+      done.addEventListener("click", (e) => {
+        e.preventDefault();
         window.close();
-        setTimeout(() => { title.textContent = "Your skin has downloaded"; }, 300);
-      }, 1500);
+        setTimeout(() => {
+          title.textContent = "All done";
+          msg.textContent = "You can close this tab now.";
+          done.hidden = true;
+        }, 300);
+      });
     })();
   </script>
 </body>
