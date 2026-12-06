@@ -278,7 +278,8 @@ export async function startScene(opts, viewer, stage) {
     const day = Math.max(...col.tint);
     // ambient and camera light follow the daylight (and its colour)
     // lantern: raised when it gets dark, lowered at daybreak
-    const want = col.b < 0.45 ? 1 : 0;
+    // (not when something's already in the right hand: Model settings props)
+    const want = col.b < 0.45 && !viewer.heldProps?.right ? 1 : 0;
     lanternOn += (want - lanternOn) * 0.06;
     if (Math.abs(want - lanternOn) < 0.002) lanternOn = want;
     // Minecraft lights a mob evenly by the brightest light where it stands, so a held

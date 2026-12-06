@@ -12,6 +12,7 @@
   "skinRegions": {"head": "body/head", "torso": "body/body", "arms": "body/arms", "legs": "body/legs"},
   "paletteSets": {"skin": {"label": "Skin tones", "linked": true}, "clothing": {"label": "Clothing colours"}},
   "groups": {"body": "Body", "style": "Style"},
+  "props": "scene/props/index.json",
   "discord": {
     "clientId": "",
     "webUrl": "https://excaliburmc.net/skin_creator/",
