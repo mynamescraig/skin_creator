@@ -2226,6 +2226,8 @@ const holdingPose = () => modelSettings.kind === "anim" && ["idle", "walk", "run
 const saveModel = () => { try { localStorage.setItem(MODEL_KEY, JSON.stringify(modelSettings)); } catch { /* fine */ } };
 function applyModelMode() {
   const { kind, name, loops } = modelSettings;
+  // posed: at night the lantern stands on the ground beside the character (js/scene.js)
+  if (viewer) viewer.lanternDown = kind === "pose";
   motion?.setMode(kind, name, kind === "anim" ? loops[name] !== false : true);
 }
 
