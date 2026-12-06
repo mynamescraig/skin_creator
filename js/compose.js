@@ -140,6 +140,13 @@ export function shadeRange(slots, slotCount) {
 
 // Front of the head and of the hat layer: [x, y, w, h].
 export const FACE_RECTS = [[8, 8, 8, 8], [40, 8, 8, 8]];
+// The torso's four sides, base and outer layer (for parts that move up and down it: belts)
+export const TORSO_RECTS = [
+  [16, 20, 4, 12], [20, 20, 8, 12], [28, 20, 4, 12], [32, 20, 8, 12],
+  [16, 36, 4, 12], [20, 36, 8, 12], [28, 36, 4, 12], [32, 36, 8, 12],
+];
+// The rects a category's "position" moves within ("area" in config.json; the face by default)
+export const POSITION_AREAS = { face: FACE_RECTS, torso: TORSO_RECTS };
 
 // Move pixels inside each rect by dy rows (+ = down). Pixels pushed past the rect's
 // edge are dropped; everything outside the rects stays where it is.
