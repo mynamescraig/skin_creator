@@ -140,6 +140,13 @@ export function shadeRange(slots, slotCount) {
 
 // Front of the head and of the hat layer: [x, y, w, h].
 export const FACE_RECTS = [[8, 8, 8, 8], [40, 8, 8, 8]];
+// The torso's four sides, base and outer layer (for parts that move up and down it: belts)
+export const TORSO_RECTS = [
+  [16, 20, 4, 12], [20, 20, 8, 12], [28, 20, 4, 12], [32, 20, 8, 12],
+  [16, 36, 4, 12], [20, 36, 8, 12], [28, 36, 4, 12], [32, 36, 8, 12],
+];
+// The rects a category's "position" moves within ("area" in config.json; the face by default)
+export const POSITION_AREAS = { face: FACE_RECTS, torso: TORSO_RECTS };
 
 // Move pixels inside each rect by dy rows (+ = down). Pixels pushed past the rect's
 // edge are dropped; everything outside the rects stays where it is.
@@ -447,6 +454,28 @@ export function composeSkin(layers, lut, fixed = null, key = null) {
     }
   }
   return out;
+}
+
+// "Inflate chest": the top of the torso's front (and the edges of its top and sides around it)
+// copied from the base layer out to the same spots on the outer layer, so the chest stands
+// out from the body by the outer layer's thickness. Outer-layer pixels (an open jacket...)
+// already there are kept. Positions on the outer layer (the base layer is 16 rows up).
+const CHEST_OUTER = (() => {
+  const pts = [];
+  for (let x = 20; x <= 27; x++) for (let y = 35; y <= 39; y++) pts.push([x, y]);   // front, and the top's front row
+  for (const x of [20, 27]) for (const y of [33, 34]) pts.push([x, y]);            // the top's corners
+  for (const [x, y] of [[17, 36], [18, 36], [19, 36], [19, 37], [19, 38], [19, 39], [17, 39], [18, 39],   // right side
+    [28, 36], [28, 37], [28, 38], [28, 39], [29, 36], [29, 39], [30, 36], [30, 39]]) pts.push([x, y]);  // left side
+  return pts;
+})();
+
+export function inflateChest(skin) {
+  for (const [x, y] of CHEST_OUTER) {
+    const o = (y * SKIN_W + x) * 4, b = ((y - 16) * SKIN_W + x) * 4;
+    if (skin[o + 3] || !skin[b + 3]) continue;
+    skin[o] = skin[b]; skin[o + 1] = skin[b + 1]; skin[o + 2] = skin[b + 2]; skin[o + 3] = skin[b + 3];
+  }
+  return skin;
 }
 
 // Base-layer pixel under each outer-layer pixel (or -1), so an outer-layer shadow can

@@ -337,7 +337,8 @@ async function composeSelection(sel) {
       const raw = prep(part);
       // "sidePart": a different part on the left side (e.g. mismatched eyebrows)
       const part2 = cat.sidePart && item.part2 ? findPart(cat, item.part2) : null;
-      const shift = (px, dy) => (px && dy ? C.shiftWithinRects(px, dy) : px);
+      const area = C.POSITION_AREAS[cat.position?.area] || C.FACE_RECTS;
+      const shift = (px, dy) => (px && dy ? C.shiftWithinRects(px, dy, area) : px);
       const sclera = cat.sclera && item.scleraOn;
       const fixed = sclera ? scleraFixed(item.scleraPal, item.scleraShade || 0) : null;
       const perEye = cat.heterochromia && item.hetero;
@@ -441,7 +442,11 @@ async function composeSelection(sel) {
   const key = shadowerSlots
     ? { slots: shadowerSlots, colors: await paletteColors({ follow: config.shadower.follows }), regions }
     : null;
-  return C.composeSkin(layers, lut, fixedColors, key);
+  const skin = C.composeSkin(layers, lut, fixedColors, key);
+  // "Inflate chest" (a tick on the torso): the chest pushed out onto the outer layer
+  const chest = cats.find((c) => c.inflateChest);
+  if (chest && (sel[chest.key] || []).some((i) => i.inflateChest)) C.inflateChest(skin);
+  return skin;
 }
 
 // ---------- actions ----------
@@ -710,6 +715,7 @@ function restore() {
         })) : undefined,
         onTop: !!(cat.onTopTick && i.onTop),
         overHair: !!(cat.overHair && i.overHair),
+        inflateChest: !!(cat.inflateChest && i.inflateChest),
         limbMode: cat.limbSides0 && ["swap", "copy"].includes(i.limbMode) ? i.limbMode : undefined,
         limbOffset: cat.limbPosition && Number.isInteger(i.limbOffset) ? Math.max(-11, Math.min(11, i.limbOffset)) : 0,
         limbOffset2: cat.limbPosition && Number.isInteger(i.limbOffset2) ? Math.max(-11, Math.min(11, i.limbOffset2)) : undefined,
@@ -1344,6 +1350,16 @@ function overHairControl(item) {
     el("label", { class: "hetero-label", for: "over-hair-tick" }, box, el("span", {}, "Show over hair")));
 }
 
+// "Inflate chest": the chest stands out from the torso (copied onto the outer layer).
+function inflateChestControl(item) {
+  const box = el("input", {
+    type: "checkbox", id: "inflate-chest-tick", checked: !!item.inflateChest,
+    on: { change: () => { item.inflateChest = box.checked; changed(); } },
+  });
+  return el("div", { class: "hetero" },
+    el("label", { class: "hetero-label", for: "inflate-chest-tick" }, box, el("span", {}, "Inflate chest")));
+}
+
 // "Show on top": this accessory renders above everything, including outer-layer parts
 // like beards that would otherwise cover it. Off by default (a necklace sits under a beard).
 function onTopControl(item) {
@@ -1640,6 +1656,7 @@ function renderPalettes() {
   if (cat.slide) box.append(slideControl(cat, item));
   if (cat.layers) box.append(partLayersControl(cat, item, own, ownKey));
   if (cat.onTopTick) box.append(onTopControl(item));
+  if (cat.inflateChest) box.append(inflateChestControl(item));
   if (cat.overHair) box.append(overHairControl(item));
   if (cat.limbSides0) box.append(limbSideControl(cat, item));
   if (cat.limbPosition) box.append(limbPositionControl(cat, item));
@@ -1984,7 +2001,7 @@ async function importContext() {
       return end ? avg.map((v, i) => Math.round(v + (end[i] - v) * t)) : avg;
     },
     mirror: (px) => C.mirrorSkin(px, slim()),
-    face: (px, dy) => C.shiftWithinRects(px, dy),
+    face: (px, dy, area) => C.shiftWithinRects(px, dy, C.POSITION_AREAS[area] || C.FACE_RECTS),
     halves: (px) => C.splitFaceHalves(px),
     slide: (px, dy) => C.shiftAlongBands(px, dy, slim()),
     slideRange: (px) => C.bandShiftRange(px, slim()),
@@ -2246,6 +2263,7 @@ function buildCategories() {
       aboveShadows: !!cfg.aboveShadows,
       layers: cfg.layers || null,
       onTopTick: !!cfg.onTopTick,
+      inflateChest: !!cfg.inflateChestTick,
       shadowFromBelow: !!cfg.shadowFromBelow,
       overHair: cfg.overHairTick ? cfg.overHairTick.after || "body/hair" : null,
       limbSides0: !!cfg.limbOptions,
@@ -2254,7 +2272,7 @@ function buildCategories() {
       sidePart: !!cfg.sidePart,
       limbSides: cfg.limbSides,
       followsPosition: cfg.followsPosition,
-      position: cfg.position ? { min: cfg.position.min ?? 0, max: cfg.position.max ?? 0 } : null,
+      position: cfg.position ? { min: cfg.position.min ?? 0, max: cfg.position.max ?? 0, area: cfg.position.area || "face" } : null,
       parts: manifest.parts[key] || [],
     };
     cats.push(cat);

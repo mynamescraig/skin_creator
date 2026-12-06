@@ -393,7 +393,7 @@ async function solve(target, ctx, model, bans, need, scleraCache, skin, onProgre
           }
         } else if (cat.position) {
           for (const dy of range(cat.position.min, cat.position.max)) {
-            yield { px: dy ? ctx.face(px1, dy) : px1, fields: dy ? { ...f1, offset: dy } : f1 };
+            yield { px: dy ? ctx.face(px1, dy, cat.position.area) : px1, fields: dy ? { ...f1, offset: dy } : f1 };
           }
         } else yield { px: px1, fields: f1 };
       }

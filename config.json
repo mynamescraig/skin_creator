@@ -29,7 +29,7 @@
     {"label": "Accessories", "items": ["style/accessories"]}
   ],
   "categories": [
-    {"key": "body/body", "label": "Torso", "palettes": "skin", "required": true},
+    {"key": "body/body", "label": "Torso", "palettes": "skin", "required": true, "inflateChestTick": true},
     {"key": "body/head", "label": "Head", "palettes": "skin", "required": true},
     {"key": "body/arms", "label": "Arms", "palettes": "skin", "required": true, "limbSides": "arms"},
     {"key": "body/legs", "label": "Legs", "palettes": "skin", "required": true, "limbSides": "legs"},
@@ -42,7 +42,7 @@
     {"key": "style/bottoms", "label": "Bottoms", "palettes": "clothing", "randomExclude": ["underwear"]},
     {"key": "style/footwear", "label": "Footwear", "palettes": "clothing"},
     {"key": "style/tops", "label": "Tops", "palettes": "clothing"},
-    {"key": "style/belts", "label": "Belts", "palettes": "clothing", "shadowFromBelow": true},
+    {"key": "style/belts", "label": "Belts", "palettes": "clothing", "shadowFromBelow": true, "position": {"min": -3, "max": 2, "area": "torso"}},
     {"key": "style/gloves", "label": "Gloves", "palettes": "clothing", "limbOptions": true, "randomPosition": false},
     {"key": "style/outerwear", "label": "Outerwear", "palettes": "clothing"},
     {"key": "body/hair", "label": "Hair", "mirror": true, "shadowUnder": "body/eyes", "layers": {"highlights": {"label": "Highlights", "start": "lightest"}, "temples": {"label": "Temples", "start": "greyest"}}},
