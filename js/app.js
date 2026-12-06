@@ -6,7 +6,7 @@ import { CUSTOM_SET, MAX_CUSTOM, loadCustom, saveCustom, openMaker } from "./pal
 import { RECIPE_KEY, recipeText, readRecipe, rebuild, detectModel } from "./skinimport.js";
 import { startScene } from "./scene.js";
 import { ditherFrames } from "./dither.js";
-import { createCheckOutAnimation } from "./animate.js";
+import { createCheckOutAnimation, ANIMATIONS, POSES } from "./animate.js";
 import { initPixelFx } from "./pixelfx.js";
 
 const STORAGE_KEY = "excalibur-skin-creator:v1";
@@ -1801,6 +1801,7 @@ function setupViewer() {
     viewer = new skinview3d.SkinViewer({ canvas, width: 300, height: 400 });
     motion = createCheckOutAnimation(skinview3d);
     viewer.animation = motion.animation;
+    applyModelMode();
     // The legs overlap slightly (skinview3d puts them at x = ±1.9), so along that strip
     // their front, back and bottom faces share a plane and flicker ("z-fighting"), as in
     // vanilla. Break the tie on the right leg without changing how big it looks: the skin
@@ -2190,6 +2191,65 @@ function setupEnvironment() {
   clockBtn.addEventListener("click", () => { env.ticks = null; env.locked = true; saveEnv(); world?.redraw(); show(); });
 }
 
+// ---- Model settings: what the character does (an animation or a pose, one at a time).
+// Saved: { kind: "anim" | "pose", name, loops: { walk: true, ... } }.
+const MODEL_KEY = "excalibur-skin-creator:model";
+const LOOP_DEFAULTS = { walk: true, run: true, jump: false, punch: false, sword: false };
+let modelSettings = (() => {
+  try {
+    const m = JSON.parse(localStorage.getItem(MODEL_KEY)) || {};
+    return { kind: m.kind === "pose" ? "pose" : "anim", name: m.name || "idle", loops: { ...LOOP_DEFAULTS, ...(m.loops || {}) } };
+  } catch { return { kind: "anim", name: "idle", loops: { ...LOOP_DEFAULTS } }; }
+})();
+const saveModel = () => { try { localStorage.setItem(MODEL_KEY, JSON.stringify(modelSettings)); } catch { /* fine */ } };
+function applyModelMode() {
+  const { kind, name, loops } = modelSettings;
+  motion?.setMode(kind, name, kind === "anim" ? loops[name] !== false : true);
+}
+
+function setupModelSettings() {
+  const btn = $("#btn-model"), panel = $("#model-panel");
+  if (!btn || !panel) return;
+  const anims = $("#model-anims"), poses = $("#model-poses"), now = $("#model-now");
+  const label = () => (modelSettings.kind === "pose" ? POSES : ANIMATIONS)[modelSettings.name]?.label || "Idle";
+  const pick = (kind, name) => {
+    modelSettings.kind = kind; modelSettings.name = name; saveModel();
+    applyModelMode(); render();
+  };
+  const choice = (kind, name, text) => el("button", {
+    type: "button", class: "model-pick", role: "radio",
+    "aria-checked": String(modelSettings.kind === kind && modelSettings.name === name),
+    on: { click: () => pick(kind, name) },
+  }, text);
+  function render() {
+    anims.replaceChildren();
+    for (const [name, a] of Object.entries(ANIMATIONS)) {
+      const row = el("div", { class: "model-row" }, choice("anim", name, a.label));
+      if (name in LOOP_DEFAULTS) {
+        const box = el("input", { type: "checkbox", checked: modelSettings.loops[name] !== false,
+          "aria-label": `Loop ${a.label.toLowerCase()}`,
+          on: { change: () => {
+            modelSettings.loops[name] = box.checked; saveModel();
+            if (modelSettings.kind === "anim" && modelSettings.name === name) applyModelMode();
+          } } });
+        row.append(el("label", { class: "model-loop" }, box, "Loop"));
+      }
+      anims.append(row);
+    }
+    poses.replaceChildren(...Object.entries(POSES).map(([name, p]) => choice("pose", name, p.label)));
+    now.textContent = label();
+  }
+  render();
+  const open = (on) => {
+    panel.hidden = !on;
+    btn.setAttribute("aria-expanded", String(on));
+    if (on) render();
+  };
+  btn.addEventListener("click", (e) => { e.stopPropagation(); open(panel.hidden); });
+  document.addEventListener("click", (e) => { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) open(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { open(false); btn.focus(); } });
+}
+
 // Small screens: the top-bar actions live in one menu behind the settings button.
 function setupMenu() {
   const btn = $("#btn-menu"), bar = $(".topbar"), menu = $("#topbar-menu");
@@ -2352,6 +2412,7 @@ async function init() {
   $("#btn-download").addEventListener("click", download);
   initMusic(config.music, { versioned: (p) => p, mapUrl });
   $("#btn-random").addEventListener("click", randomise);
+  setupModelSettings();
   setupEnvironment();
   setupMenu();
   ditherFrames().catch((err) => console.warn("Frame dithering unavailable", err));
