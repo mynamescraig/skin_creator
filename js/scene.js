@@ -264,7 +264,20 @@ export async function startScene(opts, viewer, stage) {
   // ---- the character in the world's light, with a lantern at night
   const lights = { ambient: viewer.globalLight.intensity, camera: viewer.cameraLight.intensity,
     ambientColour: viewer.globalLight.color.getHex(), cameraColour: viewer.cameraLight.color.getHex() };
-  const lantern = opts.lantern ? await makeLantern(viewer, new URL(opts.lantern, location.href)).catch((err) => {
+  // Where the lantern stands while the character is posed (holding it would fight the pose):
+  // the block diagonally behind them, on the right if that's free, else on the left; it needs
+  // air there and a solid block under it. Viewer units: [x, floor y, z] of the block's centre.
+  const groundSpot = (() => {
+    if (!collision) return [-16, FEET_Y, -16];
+    for (const [ox, oz] of [[-16, -16], [16, -16], [-16, 16], [16, 16]]) {
+      const b = toBlock(ox, FEET_Y + 8, oz).map(Math.floor);
+      if (blocked([b[0] + 0.5, b[1] + 0.5, b[2] + 0.5]) || !blocked([b[0] + 0.5, b[1] - 0.5, b[2] + 0.5])) continue;
+      const x = (b[0] + 0.5) * 16, y = b[1] * 16, z = (b[2] + 0.5) * 16;
+      return [c * x + s * z + model[12], y + model[13], -s * x + c * z + model[14]];
+    }
+    return null;
+  })();
+  const lantern = opts.lantern ? await makeLantern(viewer, new URL(opts.lantern, location.href), groundSpot).catch((err) => {
     console.warn("Lantern unavailable", err); return null;
   }) : null;
   let enabled = true, ready = false, lanternOn = 0, lanternPos = [0, 0, 0];
@@ -278,7 +291,8 @@ export async function startScene(opts, viewer, stage) {
     const day = Math.max(...col.tint);
     // ambient and camera light follow the daylight (and its colour)
     // lantern: raised when it gets dark, lowered at daybreak
-    const want = col.b < 0.45 ? 1 : 0;
+    // (not when something's already in the right hand: Model settings props)
+    const want = col.b < 0.45 && !viewer.heldProps?.right ? 1 : 0;
     lanternOn += (want - lanternOn) * 0.06;
     if (Math.abs(want - lanternOn) < 0.002) lanternOn = want;
     // Minecraft lights a mob evenly by the brightest light where it stands, so a held
@@ -290,7 +304,7 @@ export async function startScene(opts, viewer, stage) {
     viewer.cameraLight.intensity = lights.camera * Math.max(0.3 + 0.7 * day, 0.8 * lamp);
     const ccol = new Array(3).fill(0).map((_, i) => 1 + (WARM_RGB[i] - 1) * Math.min(1, lamp / Math.max(sky, 0.01)) * 0.7);
     viewer.cameraLight.color.setRGB(...ccol);
-    if (lantern) lanternPos = lantern.update(lanternOn);
+    if (lantern) lanternPos = lantern.update(lanternOn, !!viewer.lanternDown);
     if (near) {
       const held = lanternOn * 0.8, dim = opts.dim ?? 1;
       near.light(col.tint.map((v, i) => Math.max(v * dim, WARM_RGB[i] * held * 0.6)));
@@ -300,7 +314,7 @@ export async function startScene(opts, viewer, stage) {
     viewer.globalLight.intensity = lights.ambient; viewer.globalLight.color.setHex(lights.ambientColour);
     viewer.cameraLight.intensity = lights.camera; viewer.cameraLight.color.setHex(lights.cameraColour);
     lanternOn = 0;
-    if (lantern) lantern.update(0);
+    if (lantern) lantern.update(0, false);
     if (near) near.mesh.visible = false;
   }
   const WARM_RGB = [1.0, 0.84, 0.62];   // block light, as in the world's shader
@@ -619,7 +633,9 @@ void main() {
 // draws a held item: the arm in its "holding an item" pose, and the pack's own third-person
 // display transform (rotation / translation / scale from the item model). Built from
 // skinview3d's own three.js classes (taken from objects it already made).
-async function makeLantern(viewer, url) {
+// ground: where it stands while the character is posed (see groundSpot), or null to keep it
+// in the hand. It appears and goes with a puff of Minecraft's "poof" cloud.
+async function makeLantern(viewer, url, ground) {
   const data = await (await fetch(url)).json();
   const img = await createImageBitmap(await (await fetch(new URL(data.texture + url.search, url))).blob());
   const skin = viewer.playerObject.skin;
@@ -693,6 +709,34 @@ async function makeLantern(viewer, url) {
   const mesh = new Mesh(geo, mat);
   const arm = skin.rightArm;
   arm.add(mesh);
+
+  // the same lantern standing on the ground (its block model, centred on the block)
+  let standing = null, standGlow = null, poof = null;
+  if (ground) {
+    const gpos = [], gnrm = [];
+    seen.clear();
+    for (let q = 0; q < data.position.length / 18; q++) {
+      const key = quadKey(q);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (let i = q * 18; i < q * 18 + 18; i += 3) {
+        const p = data.position.slice(i, i + 3);
+        gpos.push(p[0] - 8 + ground[0], p[1] + ground[1], p[2] - 8 + ground[2]);
+        gnrm.push(...data.normal.slice(i, i + 3));
+      }
+    }
+    const ggeo = new BufferGeometry();
+    ggeo.setAttribute("position", new Attr(new Float32Array(gpos), 3));
+    ggeo.setAttribute("normal", new Attr(new Float32Array(gnrm), 3));
+    ggeo.setAttribute("uv", geo.getAttribute("uv").clone());
+    standing = new Mesh(ggeo, mat);
+    standing.visible = false;
+    viewer.scene.add(standing);
+    standGlow = new viewer.cameraLight.constructor(0xffc985, 0, 160, 1);
+    standGlow.position.set(ground[0], ground[1] + 5, ground[2]);
+    viewer.scene.add(standGlow);
+    poof = await makePoof(viewer, Mesh, BufferGeometry, Attr, map0, sample.material).catch(() => null);
+  }
   // its light comes from the middle of the lantern
   const glow = new viewer.cameraLight.constructor(0xffc985, 0, 160, 1);
   const centre = toArm([8, 5, 8], false);
@@ -701,8 +745,21 @@ async function makeLantern(viewer, url) {
   mesh.visible = false;
   return {
     // w: 0 (day) .. 1 (night). Returns the lantern's position in the viewer's world.
-    update(w) {
-      mesh.visible = w > 0.5;
+    update(w, down) {
+      const onGround = !!standing && down;
+      if (standing) {
+        const show = w > 0.5 && onGround;
+        if (show !== standing.visible) poof?.burst(ground[0], ground[1] + 4, ground[2]);
+        standing.visible = show;
+        standGlow.intensity = onGround ? 7 * w : 0;
+      }
+      poof?.tick();
+      mesh.visible = w > 0.5 && !onGround;
+      if (onGround) {
+        glow.intensity = 0;
+        mat.emissiveIntensity = 0.55 * w;
+        return [ground[0], ground[1] + 5, ground[2]];
+      }
       // slim arms: Minecraft moves the hand half a pixel in
       const nudge = skin.slim ? 0.5 : 0;
       mesh.position.x = nudge;
@@ -716,6 +773,80 @@ async function makeLantern(viewer, url) {
       arm.updateMatrixWorld(true);
       const m = glow.matrixWorld.elements;
       return [m[12], m[13], m[14]];
+    },
+  };
+}
+
+// Minecraft's "poof" (the cloud when a mob vanishes): grey puffs that drift a little and shrink
+// through the pack's generic_7..generic_0 sprites (scene/poof.png, a strip of the eight).
+// Drawn in the skin viewer's scene as quads that always face the camera.
+async function makePoof(viewer, Mesh, BufferGeometry, Attr, map0, sampleMat) {
+  const img = await createImageBitmap(await (await fetch(new URL("scene/poof.png", location.href))).blob());
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width; canvas.height = img.height;
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  const map = new map0.constructor(canvas);
+  map.magFilter = map0.magFilter; map.minFilter = map0.minFilter;
+  if ("colorSpace" in map0) map.colorSpace = map0.colorSpace;
+  map.needsUpdate = true;
+  const N = 24;
+  const pos = new Attr(new Float32Array(N * 18), 3), uv = new Attr(new Float32Array(N * 12), 2);
+  const col = new Attr(new Float32Array(N * 18), 3);
+  const nrm = new Attr(new Float32Array(N * 18).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3);
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", pos); geo.setAttribute("uv", uv); geo.setAttribute("color", col); geo.setAttribute("normal", nrm);
+  const mat = sampleMat.clone();
+  mat.map = map; mat.transparent = true; mat.alphaTest = 0.1; mat.side = 2; mat.depthWrite = false;
+  mat.vertexColors = true;
+  mat.emissive?.setRGB?.(1, 1, 1); mat.emissiveMap = map; mat.emissiveIntensity = 0.7;
+  const mesh = new Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 5;
+  viewer.scene.add(mesh);
+  let parts = [], last = 0;
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+  return {
+    // x, y, z: the middle of the block the cloud fills (viewer units)
+    burst(x, y, z) {
+      parts = [];
+      for (let i = 0; i < 20; i++) {
+        parts.push({
+          p: [x + (Math.random() - 0.5) * 12, y + (Math.random() - 0.5) * 10, z + (Math.random() - 0.5) * 12],
+          // blocks per tick, as Minecraft: a small random push
+          v: [gauss() * 0.02 * 16, gauss() * 0.02 * 16 + 0.3, gauss() * 0.02 * 16],
+          age: 0, life: 16 / (Math.random() * 0.8 + 0.2) + 2,
+          size: 0.2 * (Math.random() * 0.5 + 0.5) * 2 * 16, grey: Math.random() * 0.3 + 0.7,
+        });
+      }
+      last = performance.now();
+      mesh.visible = true;
+    },
+    tick() {
+      if (!parts.length) return;
+      const now = performance.now(), ticks = Math.min(5, (now - last) / 50);
+      last = now;
+      parts = parts.filter((q) => (q.age += ticks) < q.life);
+      if (!parts.length) { mesh.visible = false; return; }
+      const e = viewer.camera.matrixWorld.elements;
+      const R = [e[0], e[1], e[2]], U = [e[4], e[5], e[6]];
+      const P = pos.array, T = uv.array, C = col.array;
+      P.fill(0);
+      parts.forEach((q, k) => {
+        for (let a = 0; a < 3; a++) { q.p[a] += q.v[a] * ticks; q.v[a] *= Math.pow(0.9, ticks); }
+        const h = q.size / 2, f = 7 - Math.min(7, Math.floor((q.age / q.life) * 8));
+        const corner = (sx, sy) => [0, 1, 2].map((a) => q.p[a] + (R[a] * sx + U[a] * sy) * h);
+        const quad = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, -1), corner(1, 1), corner(-1, 1)];
+        const u0 = f / 8, u1 = (f + 1) / 8;
+        const uvq = [[u0, 0], [u1, 0], [u1, 1], [u0, 0], [u1, 1], [u0, 1]];
+        quad.forEach((c3, j) => {
+          P.set(c3, (k * 6 + j) * 3);
+          T.set(uvq[j], (k * 6 + j) * 2);
+          C.set([q.grey, q.grey, q.grey], (k * 6 + j) * 3);
+        });
+      });
+      pos.needsUpdate = uv.needsUpdate = col.needsUpdate = true;
+      geo.setDrawRange(0, parts.length * 6);
     },
   };
 }
