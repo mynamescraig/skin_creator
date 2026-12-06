@@ -292,30 +292,163 @@ function guard(p) {
 }
 
 // ---------------------------------------------------------------------------
+// Model settings: what the character does (one at a time). Animations are loops of `dur`
+// seconds; a pose is held still. Each returns full pose values (same keys as above) for
+// t = seconds since it started.
+
+const idlePose = (t) => ({
+  headX: 0.04 * Math.sin(t * 0.9),
+  headY: 0.18 * Math.sin(t * 0.37) * Math.sin(t * 0.23),
+  headZ: 0.03 * Math.sin(t * 0.6),
+  lArmX: 0.04 * Math.sin(t * 1.1), rArmX: -0.04 * Math.sin(t * 1.1),
+  lArmY: 0, rArmY: 0,
+  lArmZ: Math.cos(t * 2) * 0.03 + Math.PI * 0.02,
+  rArmZ: Math.cos(t * 2 + Math.PI) * 0.03 - Math.PI * 0.02,
+  lLegX: 0, rLegX: 0,
+  turn: 0.06 * Math.sin(t * 0.31),
+  bob: 0.12 * Math.sin(t * 1.8),
+});
+
+// Minecraft's walk: legs and the opposite arms swing together; faster and wider to run.
+function stride(t, rate, amp, armAmp, extra = {}) {
+  const ph = t * rate;
+  const sw = Math.sin(ph);
+  return {
+    headX: 0.05 + (extra.headX || 0), headY: 0, headZ: 0,
+    rLegX: sw * amp, lLegX: -sw * amp,
+    rArmX: -sw * armAmp + (extra.armX || 0), lArmX: sw * armAmp + (extra.armX || 0),
+    lArmY: 0, rArmY: 0,
+    lArmZ: 0.06 + (extra.armOut || 0), rArmZ: -0.06 - (extra.armOut || 0),
+    turn: 0.05 * Math.sin(ph),
+    bob: (extra.bob || 0.35) * Math.abs(Math.cos(ph)),
+  };
+}
+
+// Minecraft's attack swing (HumanoidModel.setupAttackAnimation), p = 0..1.
+function attackSwing(p) {
+  const f = 1 - p;
+  const f2 = 1 - f * f * f * f;
+  return {
+    turn: Math.sin(Math.sqrt(p) * TAU) * 0.2,
+    rArmX: -(Math.sin(f2 * Math.PI) * 1.2 + Math.sin(p * Math.PI) * 0.75 * 0.7),
+    rArmY: Math.sin(Math.sqrt(p) * TAU) * 0.4,
+    rArmZ: -0.06 - Math.sin(p * Math.PI) * 0.4,
+  };
+}
+
+export const ANIMATIONS = {
+  idle: { label: "Idle", dur: 0, pose: idlePose },
+  walk: { label: "Walking", dur: 2 * Math.PI / 6.5, pose: (t) => stride(t, 6.5, 0.7, 0.55) },
+  run: { label: "Running", dur: 2 * Math.PI / 10.5, pose: (t) => stride(t, 10.5, 1.05, 1.0, { headX: 0.12, armX: -0.25, armOut: 0.08, bob: 1.1 }) },
+  jump: {
+    label: "Jumping", dur: 1.3,
+    pose: (t) => {
+      const u = (t % 1.3) / 1.3;
+      const crouch = pop(u, 0.0, 0.22, 0.1) + pop(u, 0.78, 1.0, 0.08) * 0.8;
+      const air = u > 0.18 && u < 0.82 ? Math.sin(Math.PI * (u - 0.18) / 0.64) : 0;
+      const p = idlePose(t);
+      return {
+        ...p,
+        headX: 0.15 * crouch - 0.12 * air,
+        lArmX: 0.5 * crouch - 0.6 * air, rArmX: 0.5 * crouch - 0.6 * air,
+        lArmZ: 0.1 + 0.35 * air, rArmZ: -0.1 - 0.35 * air,
+        lLegX: -0.35 * air, rLegX: 0.15 * air,
+        bob: -1.2 * crouch + 9 * air,
+        turn: 0,
+      };
+    },
+  },
+  punch: {
+    label: "Punching", dur: 0.9,
+    pose: (t) => {
+      const u = (t % 0.9) / 0.9, p = idlePose(t);
+      const sw = u < 0.4 ? attackSwing(u / 0.4) : {};
+      return { ...p, ...sw, rArmX: (sw.rArmX || 0) + p.rArmX, lArmX: -0.25, lArmZ: 0.15 };
+    },
+  },
+  sword: {
+    label: "Sword swinging", dur: 1.2,
+    pose: (t) => {
+      const u = (t % 1.2) / 1.2, p = idlePose(t);
+      // raise it up and back, cut down and across the body, settle
+      const up = smooth(0, 0.3, u) * (1 - smooth(0.32, 0.5, u));
+      const cut = smooth(0.32, 0.52, u) * (1 - smooth(0.7, 1.0, u));
+      return {
+        ...p,
+        rArmX: -0.3 - 2.4 * up - 0.5 * cut,
+        rArmZ: -0.15 - 0.25 * up + 0.75 * cut,
+        rArmY: 0.6 * cut,
+        lArmX: -0.2 * up + 0.2 * cut, lArmZ: 0.12,
+        turn: -0.25 * up + 0.45 * cut,
+        headY: -0.1 * up + 0.2 * cut,
+        lLegX: -0.25 * cut, rLegX: 0.15 * cut,
+        bob: -0.6 * cut,
+      };
+    },
+  },
+};
+
+// Held poses (no clipping guard: a few cross the arms on purpose). Breathing on top.
+const P = (o) => (t) => {
+  const b = { ...idlePose(t), turn: 0, headY: 0, headX: 0, headZ: 0, lArmX: 0, rArmX: 0, lArmZ: 0.06, rArmZ: -0.06, ...o };
+  b.bob = (o.bob || 0) + 0.12 * Math.sin(t * 1.8);
+  b.headX += 0.02 * Math.sin(t * 0.9);
+  return b;
+};
+export const POSES = {
+  tpose: { label: "T-pose", pose: P({ lArmZ: Math.PI / 2, rArmZ: -Math.PI / 2 }) },
+  hips: { label: "Hands on hips", pose: P({ lArmZ: 0.75, rArmZ: -0.75, lArmX: 0.25, rArmX: 0.25, lArmY: -1.3, rArmY: 1.3 }) },
+  crossed: { label: "Arms crossed", pose: P({ lArmX: -1.25, rArmX: -1.15, lArmZ: -0.75, rArmZ: 0.75, lArmY: 0.2, rArmY: -0.2, headX: -0.05 }) },
+  salute: { label: "Salute", pose: P({ rArmX: -2.4, rArmZ: 0.45, rArmY: 0.5, headX: -0.05 }) },
+  think: { label: "Thinking", pose: P({ rArmX: -2.0, rArmZ: 0.55, rArmY: 0.3, lArmX: -0.9, lArmZ: -0.55, headX: 0.2, headZ: 0.12, headY: -0.15 }) },
+  point: { label: "Pointing", pose: P({ rArmX: -1.5, rArmZ: 0.05, headY: -0.1, turn: 0.1 }) },
+  victory: { label: "Victory", pose: P({ lArmX: -0.15, rArmX: -0.15, lArmZ: 2.6, rArmZ: -2.6, headX: -0.25 }) },
+  zombie: { label: "Zombie", pose: P({ lArmX: -1.5, rArmX: -1.5, lArmZ: 0.05, rArmZ: -0.05, headX: 0.1 }) },
+  sit: { label: "Sitting", pose: P({ lLegX: -1.45, rLegX: -1.45, lArmX: -0.45, rArmX: -0.45, lArmZ: 0.25, rArmZ: -0.25, bob: -10 }) },
+};
+
+const BLEND = 0.35;   // seconds to blend from one animation or pose to the next
 
 export function createCheckOutAnimation(skinview3d) {
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let now = 0;
   let active = []; // { routine, start, dur, params, releaseAt }
+  // what it's doing: { kind: "anim" | "pose", name, loop, start }, and the one it's leaving
+  let mode = { kind: "anim", name: "idle", loop: true, start: 0 };
+  let prev = null, prevAt = 0;
+
+  const modePose = (m, t) => {
+    if (!m) return null;
+    if (m.kind === "pose") return { pose: POSES[m.name].pose(t - m.start), guard: false };
+    const a = ANIMATIONS[m.name];
+    const local = t - m.start;
+    // played once (loop off): back to idle at the end of the first cycle
+    if (a.dur && !m.loop && local >= a.dur) {
+      const w = smooth(a.dur, a.dur + BLEND, local);
+      const end = a.pose(a.dur - 1e-3), idle = idlePose(t);
+      const out = {};
+      for (const k of Object.keys(idle)) out[k] = lerp(end[k] ?? idle[k], idle[k], w);
+      return { pose: out, guard: true, done: local >= a.dur + BLEND };
+    }
+    return { pose: a.pose(local), guard: true };
+  };
 
   const animation = new skinview3d.FunctionAnimation((player, progress) => {
     now = progress;
     const skin = player.skin;
 
-    // lively idle: arm sway, breathing, weight shift and the odd glance around
+    // the chosen animation or pose (idle: arm sway, breathing, weight shift, the odd glance),
+    // blended from the previous one for a moment after a change
     const t = progress;
-    const pose = {
-      headX: 0.04 * Math.sin(t * 0.9),
-      headY: 0.18 * Math.sin(t * 0.37) * Math.sin(t * 0.23),
-      headZ: 0.03 * Math.sin(t * 0.6),
-      lArmX: 0.04 * Math.sin(t * 1.1), rArmX: -0.04 * Math.sin(t * 1.1),
-      lArmY: 0, rArmY: 0,
-      lArmZ: Math.cos(t * 2) * 0.03 + Math.PI * 0.02,
-      rArmZ: Math.cos(t * 2 + Math.PI) * 0.03 - Math.PI * 0.02,
-      lLegX: 0, rLegX: 0,
-      turn: 0.06 * Math.sin(t * 0.31),
-      bob: 0.12 * Math.sin(t * 1.8),
-    };
+    const cur = modePose(mode, t);
+    let pose = cur.pose, useGuard = cur.guard;
+    if (prev && t - prevAt < BLEND) {
+      const old = modePose(prev, t), w = smooth(0, BLEND, t - prevAt);
+      const mixed = {};
+      for (const k of Object.keys(pose)) mixed[k] = lerp(old.pose[k] ?? pose[k], pose[k], w);
+      pose = mixed;
+      useGuard = cur.guard || old.guard;
+    } else prev = null;
 
     active = active.filter((a) => now < a.start + a.dur && (a.releaseAt == null || now < a.releaseAt + RELEASE));
     for (const a of active) {
@@ -341,7 +474,7 @@ export function createCheckOutAnimation(skinview3d) {
       if (finish && f > 0 && f < 1) add(FINISHERS[a.params.finisher](f, a.params));
     }
 
-    guard(pose);
+    if (useGuard) guard(pose);
 
     skin.head.rotation.set(pose.headX, pose.headY, pose.headZ);
     // "XZY": twist the arm along its length first, then roll it out, then raise it,
@@ -357,6 +490,8 @@ export function createCheckOutAnimation(skinview3d) {
   // categoryKey: e.g. "style/headwear", or "*" for a celebratory twirl.
   function react(categoryKey) {
     if (reduceMotion?.matches) return;
+    // only while idling: checking itself out mid-run or mid-pose would look wrong
+    if (!(mode.kind === "anim" && (mode.name === "idle" || (!mode.loop && modePose(mode, now)?.done)))) return;
     const routine = ROUTINES[chooseRoutine(categoryKey)];
     for (const a of active) if (a.releaseAt == null) a.releaseAt = now;
     const intro = routine.noIntro ? 0 : INTRO_DUR;
@@ -374,5 +509,13 @@ export function createCheckOutAnimation(skinview3d) {
     });
   }
 
-  return { animation, react };
+  // Change what it's doing: kind "anim" (name in ANIMATIONS, loop) or "pose" (name in POSES).
+  // Choosing the same non-looping animation again plays it again.
+  function setMode(kind, name, loop = true) {
+    if (kind === "pose" ? !POSES[name] : !ANIMATIONS[name]) { kind = "anim"; name = "idle"; }
+    prev = mode; prevAt = now;
+    mode = { kind, name, loop, start: now };
+  }
+
+  return { animation, react, setMode, get mode() { return { ...mode }; } };
 }

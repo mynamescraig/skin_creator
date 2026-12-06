@@ -606,6 +606,25 @@ dialog.maker::backdrop { background: rgba(8, 6, 4, 0.72); }
 #music-now { max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .env-credit { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--gilt-faint); font-size: 12px; color: var(--ash); }
 .env-credit a { color: var(--gilt); }
+.model-list { display: grid; gap: 2px; margin: 8px 0 4px; }
+.model-poses { grid-template-columns: 1fr 1fr; }
+.model-row { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.model-pick {
+  flex: 1; display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer;
+  background: none; border: 1px solid transparent; color: var(--bone); text-align: left;
+  font-family: var(--display); font-size: 16px;
+}
+.model-pick::before {
+  content: ""; width: 8px; height: 8px; flex: none; transform: rotate(45deg);
+  border: 1px solid var(--gilt-faint);
+}
+.model-pick:hover { border-color: var(--gilt-faint); }
+.model-pick[aria-checked="true"] { color: var(--gilt-bright); background: #3f302a; border-color: var(--gilt-faint); }
+.model-pick[aria-checked="true"]::before { background: var(--gilt); border-color: var(--gilt); }
+.model-loop { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ash); white-space: nowrap; }
+.model-loop input { accent-color: var(--gilt); margin: 0; }
+.model-sub { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--gilt-faint); }
+.model-hint { font-size: 12px; margin: 8px 0 0; }
 .env-link {
   margin-top: 10px; padding: 0; background: none; border: 0;
   font-size: 13px; color: var(--gilt); text-decoration: underline; text-underline-offset: 2px;

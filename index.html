@@ -26,6 +26,7 @@
     <div class="topbar-actions">
       <button id="btn-reset" class="btn-quiet" type="button">Reset</button>
       <label class="btn-quiet import-skin" title="Load a skin PNG made with the creator">Import skin<input type="file" id="import-file" accept="image/png,image/*" hidden></label>
+      <button id="btn-model" class="btn-quiet" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="model-panel">Model</button>
       <button id="btn-env" class="btn-quiet" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="env-panel">Environment</button>
       <button id="btn-music" class="btn-quiet" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="music-panel" hidden>Music</button>
     </div>
@@ -38,6 +39,13 @@
       </div>
       <label class="music-volume">Volume <input type="range" id="music-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
       <div class="env-row env-controls"><label><input type="checkbox" id="music-loop"> Loop this track</label></div>
+    </div>
+    <div id="model-panel" class="frame env-panel model-panel" role="dialog" aria-label="Model" hidden>
+      <div class="env-head"><span>Animations</span><output id="model-now">Idle</output></div>
+      <div id="model-anims" class="model-list" role="radiogroup" aria-label="Animations"></div>
+      <div class="env-head model-sub"><span>Poses</span></div>
+      <div id="model-poses" class="model-list model-poses" role="radiogroup" aria-label="Poses"></div>
+      <p class="hint model-hint">One at a time: picking a pose stops the animation, and the other way round. Untick Loop to play an animation once; pick it again to replay.</p>
     </div>
     <div id="env-panel" class="frame env-panel" role="dialog" aria-label="Environment" hidden>
       <label class="env-row"><input type="checkbox" id="env-world"> <span>3D world<small>The island and sky behind your character</small></span></label>
