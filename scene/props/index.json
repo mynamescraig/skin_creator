@@ -1,0 +1,392 @@
+{
+ "groups": [
+  {
+   "id": "sword",
+   "label": "Sword",
+   "variants": [
+    {
+     "id": "wooden_sword",
+     "label": "Wooden",
+     "file": "wooden_sword.json"
+    },
+    {
+     "id": "stone_sword",
+     "label": "Stone",
+     "file": "stone_sword.json"
+    },
+    {
+     "id": "copper_sword",
+     "label": "Copper",
+     "file": "copper_sword.json"
+    },
+    {
+     "id": "exposed_copper_sword",
+     "label": "Exposed copper",
+     "file": "exposed_copper_sword.json"
+    },
+    {
+     "id": "weathered_copper_sword",
+     "label": "Weathered copper",
+     "file": "weathered_copper_sword.json"
+    },
+    {
+     "id": "oxidized_copper_sword",
+     "label": "Oxidized copper",
+     "file": "oxidized_copper_sword.json"
+    },
+    {
+     "id": "iron_sword",
+     "label": "Iron",
+     "file": "iron_sword.json"
+    },
+    {
+     "id": "golden_sword",
+     "label": "Golden",
+     "file": "golden_sword.json"
+    },
+    {
+     "id": "diamond_sword",
+     "label": "Diamond",
+     "file": "diamond_sword.json"
+    },
+    {
+     "id": "netherite_sword",
+     "label": "Netherite",
+     "file": "netherite_sword.json"
+    }
+   ]
+  },
+  {
+   "id": "axe",
+   "label": "Axe",
+   "variants": [
+    {
+     "id": "wooden_axe",
+     "label": "Wooden",
+     "file": "wooden_axe.json"
+    },
+    {
+     "id": "stone_axe",
+     "label": "Stone",
+     "file": "stone_axe.json"
+    },
+    {
+     "id": "copper_axe",
+     "label": "Copper",
+     "file": "copper_axe.json"
+    },
+    {
+     "id": "exposed_copper_axe",
+     "label": "Exposed copper",
+     "file": "exposed_copper_axe.json"
+    },
+    {
+     "id": "weathered_copper_axe",
+     "label": "Weathered copper",
+     "file": "weathered_copper_axe.json"
+    },
+    {
+     "id": "oxidized_copper_axe",
+     "label": "Oxidized copper",
+     "file": "oxidized_copper_axe.json"
+    },
+    {
+     "id": "iron_axe",
+     "label": "Iron",
+     "file": "iron_axe.json"
+    },
+    {
+     "id": "golden_axe",
+     "label": "Golden",
+     "file": "golden_axe.json"
+    },
+    {
+     "id": "diamond_axe",
+     "label": "Diamond",
+     "file": "diamond_axe.json"
+    },
+    {
+     "id": "netherite_axe",
+     "label": "Netherite",
+     "file": "netherite_axe.json"
+    }
+   ]
+  },
+  {
+   "id": "pickaxe",
+   "label": "Pickaxe",
+   "variants": [
+    {
+     "id": "wooden_pickaxe",
+     "label": "Wooden",
+     "file": "wooden_pickaxe.json"
+    },
+    {
+     "id": "stone_pickaxe",
+     "label": "Stone",
+     "file": "stone_pickaxe.json"
+    },
+    {
+     "id": "copper_pickaxe",
+     "label": "Copper",
+     "file": "copper_pickaxe.json"
+    },
+    {
+     "id": "exposed_copper_pickaxe",
+     "label": "Exposed copper",
+     "file": "exposed_copper_pickaxe.json"
+    },
+    {
+     "id": "weathered_copper_pickaxe",
+     "label": "Weathered copper",
+     "file": "weathered_copper_pickaxe.json"
+    },
+    {
+     "id": "oxidized_copper_pickaxe",
+     "label": "Oxidized copper",
+     "file": "oxidized_copper_pickaxe.json"
+    },
+    {
+     "id": "iron_pickaxe",
+     "label": "Iron",
+     "file": "iron_pickaxe.json"
+    },
+    {
+     "id": "golden_pickaxe",
+     "label": "Golden",
+     "file": "golden_pickaxe.json"
+    },
+    {
+     "id": "diamond_pickaxe",
+     "label": "Diamond",
+     "file": "diamond_pickaxe.json"
+    },
+    {
+     "id": "netherite_pickaxe",
+     "label": "Netherite",
+     "file": "netherite_pickaxe.json"
+    }
+   ]
+  },
+  {
+   "id": "shovel",
+   "label": "Shovel",
+   "variants": [
+    {
+     "id": "wooden_shovel",
+     "label": "Wooden",
+     "file": "wooden_shovel.json"
+    },
+    {
+     "id": "stone_shovel",
+     "label": "Stone",
+     "file": "stone_shovel.json"
+    },
+    {
+     "id": "copper_shovel",
+     "label": "Copper",
+     "file": "copper_shovel.json"
+    },
+    {
+     "id": "exposed_copper_shovel",
+     "label": "Exposed copper",
+     "file": "exposed_copper_shovel.json"
+    },
+    {
+     "id": "weathered_copper_shovel",
+     "label": "Weathered copper",
+     "file": "weathered_copper_shovel.json"
+    },
+    {
+     "id": "oxidized_copper_shovel",
+     "label": "Oxidized copper",
+     "file": "oxidized_copper_shovel.json"
+    },
+    {
+     "id": "iron_shovel",
+     "label": "Iron",
+     "file": "iron_shovel.json"
+    },
+    {
+     "id": "golden_shovel",
+     "label": "Golden",
+     "file": "golden_shovel.json"
+    },
+    {
+     "id": "diamond_shovel",
+     "label": "Diamond",
+     "file": "diamond_shovel.json"
+    },
+    {
+     "id": "netherite_shovel",
+     "label": "Netherite",
+     "file": "netherite_shovel.json"
+    }
+   ]
+  },
+  {
+   "id": "hoe",
+   "label": "Hoe",
+   "variants": [
+    {
+     "id": "wooden_hoe",
+     "label": "Wooden",
+     "file": "wooden_hoe.json"
+    },
+    {
+     "id": "stone_hoe",
+     "label": "Stone",
+     "file": "stone_hoe.json"
+    },
+    {
+     "id": "copper_hoe",
+     "label": "Copper",
+     "file": "copper_hoe.json"
+    },
+    {
+     "id": "exposed_copper_hoe",
+     "label": "Exposed copper",
+     "file": "exposed_copper_hoe.json"
+    },
+    {
+     "id": "weathered_copper_hoe",
+     "label": "Weathered copper",
+     "file": "weathered_copper_hoe.json"
+    },
+    {
+     "id": "oxidized_copper_hoe",
+     "label": "Oxidized copper",
+     "file": "oxidized_copper_hoe.json"
+    },
+    {
+     "id": "iron_hoe",
+     "label": "Iron",
+     "file": "iron_hoe.json"
+    },
+    {
+     "id": "golden_hoe",
+     "label": "Golden",
+     "file": "golden_hoe.json"
+    },
+    {
+     "id": "diamond_hoe",
+     "label": "Diamond",
+     "file": "diamond_hoe.json"
+    },
+    {
+     "id": "netherite_hoe",
+     "label": "Netherite",
+     "file": "netherite_hoe.json"
+    }
+   ]
+  },
+  {
+   "id": "shield",
+   "label": "Shield",
+   "variants": [
+    {
+     "id": "shield",
+     "label": "Shield",
+     "file": "shield.json"
+    },
+    {
+     "id": "shield_round",
+     "label": "Round Shield",
+     "file": "shield_round.json"
+    }
+   ]
+  },
+  {
+   "id": "other",
+   "label": "Other",
+   "variants": [
+    {
+     "id": "bow",
+     "label": "Bow",
+     "file": "bow.json"
+    },
+    {
+     "id": "crossbow",
+     "label": "Crossbow",
+     "file": "crossbow.json"
+    },
+    {
+     "id": "mace",
+     "label": "Mace",
+     "file": "mace.json"
+    },
+    {
+     "id": "fishing_rod",
+     "label": "Fishing rod",
+     "file": "fishing_rod.json"
+    }
+   ]
+  },
+  {
+   "id": "special",
+   "label": "Excalibur specials",
+   "variants": [
+    {
+     "id": "dragon_slayer_greatsword",
+     "label": "Dragon Slayer Greatsword",
+     "file": "dragon_slayer_greatsword.json"
+    },
+    {
+     "id": "iron_excalibur",
+     "label": "Iron Excalibur",
+     "file": "iron_excalibur.json"
+    },
+    {
+     "id": "iron_hammer",
+     "label": "Iron Hammer",
+     "file": "iron_hammer.json"
+    },
+    {
+     "id": "golden_excalibur",
+     "label": "Golden Excalibur",
+     "file": "golden_excalibur.json"
+    },
+    {
+     "id": "diamond_excalibur",
+     "label": "Diamond Excalibur",
+     "file": "diamond_excalibur.json"
+    },
+    {
+     "id": "diamond_hammer",
+     "label": "Diamond Hammer",
+     "file": "diamond_hammer.json"
+    },
+    {
+     "id": "diamond_master_sword",
+     "label": "Diamond Master Sword",
+     "file": "diamond_master_sword.json"
+    },
+    {
+     "id": "diamond_sword_in_stone",
+     "label": "Diamond Sword In Stone",
+     "file": "diamond_sword_in_stone.json"
+    },
+    {
+     "id": "netherite_excalibur",
+     "label": "Netherite Excalibur",
+     "file": "netherite_excalibur.json"
+    },
+    {
+     "id": "netherite_hammer",
+     "label": "Netherite Hammer",
+     "file": "netherite_hammer.json"
+    },
+    {
+     "id": "iron_axe_vindicator",
+     "label": "Illager Axe",
+     "file": "iron_axe_vindicator.json"
+    },
+    {
+     "id": "diamond_battle_axe",
+     "label": "Diamond Battle Axe",
+     "file": "diamond_battle_axe.json"
+    }
+   ]
+  }
+ ]
+}

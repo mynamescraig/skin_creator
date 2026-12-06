@@ -79,6 +79,18 @@ if cfg_path.exists():
             if key == "sky" and "?" in stamped:
                 stamped = stamped.replace("?", "/?", 1)
             cfg_text = cfg_text.replace(json.dumps(v), json.dumps(stamped), 1)
+    # props: the index, stamped with its whole folder (each prop is fetched with the same stamp)
+    v = cfg.get("props")
+    if isinstance(v, str) and "?" not in v:
+        folder = stamp(v.rsplit("/", 1)[0])
+        if "?" in folder:
+            cfg_text = cfg_text.replace(json.dumps(v), json.dumps(v + "?" + folder.split("?", 1)[1]), 1)
+    # armour: a folder of textures, stamped with its own hash
+    v = cfg.get("armor")
+    if isinstance(v, str) and "?" not in v:
+        folder = stamp(v.rstrip("/"))
+        if "?" in folder:
+            cfg_text = cfg_text.replace(json.dumps(v), json.dumps(v + "?" + folder.split("?", 1)[1]), 1)
     cfg_path.write_text(cfg_text, encoding="utf-8")
 
 # manifest.json: record the build, so open pages can tell a newer version went live
