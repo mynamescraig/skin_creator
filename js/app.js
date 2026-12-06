@@ -8,6 +8,7 @@ import { startScene } from "./scene.js";
 import { ditherFrames } from "./dither.js";
 import { createCheckOutAnimation, ANIMATIONS, POSES } from "./animate.js";
 import { createProps } from "./props.js";
+import { createArmor, ARMOR_MATERIALS, ARMOR_SLOTS, LEATHER_DEFAULT } from "./armor.js";
 import { initPixelFx } from "./pixelfx.js";
 
 const STORAGE_KEY = "excalibur-skin-creator:v1";
@@ -1809,6 +1810,10 @@ function setupViewer() {
       viewer.render = () => { props.armPose(); draw(); };
       for (const side of ["right", "left"]) if (modelSettings.props[side]) props.set(side, modelSettings.props[side]);
     }
+    if (config.armor) {
+      armor = createArmor(viewer, config.armor);
+      armor.apply(modelSettings.armor);
+    }
     // The legs overlap slightly (skinview3d puts them at x = ±1.9), so along that strip
     // their front, back and bottom faces share a plane and flicker ("z-fighting"), as in
     // vanilla. Break the tie on the right leg without changing how big it looks: the skin
@@ -2206,10 +2211,15 @@ let modelSettings = (() => {
   try {
     const m = JSON.parse(localStorage.getItem(MODEL_KEY)) || {};
     return { kind: m.kind === "pose" ? "pose" : "anim", name: m.name || "idle", loops: { ...LOOP_DEFAULTS, ...(m.loops || {}) },
-      props: { right: m.props?.right || null, left: m.props?.left || null } };
-  } catch { return { kind: "anim", name: "idle", loops: { ...LOOP_DEFAULTS }, props: { right: null, left: null } }; }
+      props: { right: m.props?.right || null, left: m.props?.left || null },
+      armor: { head: null, chest: null, legs: null, feet: null, leather: LEATHER_DEFAULT, ...(m.armor || {}) } };
+  } catch {
+    return { kind: "anim", name: "idle", loops: { ...LOOP_DEFAULTS }, props: { right: null, left: null },
+      armor: { head: null, chest: null, legs: null, feet: null, leather: LEATHER_DEFAULT } };
+  }
 })();
 let props = null;   // hand-held props (js/props.js)
+let armor = null;   // worn armour and elytra (js/armor.js)
 // Arms holding a prop hang like Minecraft's "holding an item" only in the plain animations
 // (punches, sword swings and poses move the arm themselves).
 const holdingPose = () => modelSettings.kind === "anim" && ["idle", "walk", "run", "jump"].includes(modelSettings.name);
@@ -2286,10 +2296,34 @@ function setupModelSettings() {
     }
   }
   renderProps();
+
+  // Armour: a material (or nothing) per slot; the chest slot can hold the elytra instead.
+  // Leather gets a dye colour.
+  const armorBox = $("#model-armor");
+  function renderArmor() {
+    if (!armorBox) return;
+    const a = modelSettings.armor;
+    const set = (key, value) => { a[key] = value; saveModel(); armor?.apply(a); };
+    const rows = ARMOR_SLOTS.map(([slot, title]) => {
+      const sel = el("select", { "aria-label": title, on: { change: () => { set(slot, sel.value || null); renderArmor(); } } },
+        el("option", { value: "" }, "Nothing"),
+        ...ARMOR_MATERIALS.map(([m, label]) => el("option", { value: m, selected: a[slot] === m }, label)),
+        ...(slot === "head" ? [el("option", { value: "turtle_scute", selected: a.head === "turtle_scute" }, "Turtle shell")] : []),
+        ...(slot === "chest" ? [el("option", { value: "elytra", selected: a.chest === "elytra" }, "Elytra")] : []));
+      return el("div", { class: "model-hand model-armor-row" }, el("span", {}, title), sel);
+    });
+    if (ARMOR_SLOTS.some(([slot]) => a[slot] === "leather")) {
+      const dye = el("input", { type: "color", value: a.leather || LEATHER_DEFAULT, "aria-label": "Leather colour" });
+      dye.addEventListener("input", () => set("leather", dye.value));
+      rows.push(el("div", { class: "model-hand model-armor-row" }, el("span", {}, "Leather dye"), dye));
+    }
+    armorBox.replaceChildren(...rows);
+  }
+  renderArmor();
   const open = (on) => {
     panel.hidden = !on;
     btn.setAttribute("aria-expanded", String(on));
-    if (on) { render(); renderProps(); }
+    if (on) { render(); renderProps(); renderArmor(); }
   };
   btn.addEventListener("click", (e) => { e.stopPropagation(); open(panel.hidden); });
   // (a pick redraws the list, so the clicked button may already be gone: go by the click's path)
