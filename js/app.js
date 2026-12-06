@@ -337,7 +337,8 @@ async function composeSelection(sel) {
       const raw = prep(part);
       // "sidePart": a different part on the left side (e.g. mismatched eyebrows)
       const part2 = cat.sidePart && item.part2 ? findPart(cat, item.part2) : null;
-      const shift = (px, dy) => (px && dy ? C.shiftWithinRects(px, dy) : px);
+      const area = C.POSITION_AREAS[cat.position?.area] || C.FACE_RECTS;
+      const shift = (px, dy) => (px && dy ? C.shiftWithinRects(px, dy, area) : px);
       const sclera = cat.sclera && item.scleraOn;
       const fixed = sclera ? scleraFixed(item.scleraPal, item.scleraShade || 0) : null;
       const perEye = cat.heterochromia && item.hetero;
@@ -1984,7 +1985,7 @@ async function importContext() {
       return end ? avg.map((v, i) => Math.round(v + (end[i] - v) * t)) : avg;
     },
     mirror: (px) => C.mirrorSkin(px, slim()),
-    face: (px, dy) => C.shiftWithinRects(px, dy),
+    face: (px, dy, area) => C.shiftWithinRects(px, dy, C.POSITION_AREAS[area] || C.FACE_RECTS),
     halves: (px) => C.splitFaceHalves(px),
     slide: (px, dy) => C.shiftAlongBands(px, dy, slim()),
     slideRange: (px) => C.bandShiftRange(px, slim()),
@@ -2254,7 +2255,7 @@ function buildCategories() {
       sidePart: !!cfg.sidePart,
       limbSides: cfg.limbSides,
       followsPosition: cfg.followsPosition,
-      position: cfg.position ? { min: cfg.position.min ?? 0, max: cfg.position.max ?? 0 } : null,
+      position: cfg.position ? { min: cfg.position.min ?? 0, max: cfg.position.max ?? 0, area: cfg.position.area || "face" } : null,
       parts: manifest.parts[key] || [],
     };
     cats.push(cat);
