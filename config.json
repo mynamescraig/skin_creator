@@ -29,7 +29,7 @@
     {"label": "Accessories", "items": ["style/accessories"]}
   ],
   "categories": [
-    {"key": "body/body", "label": "Torso", "palettes": "skin", "required": true},
+    {"key": "body/body", "label": "Torso", "palettes": "skin", "required": true, "inflateChestTick": true},
     {"key": "body/head", "label": "Head", "palettes": "skin", "required": true},
     {"key": "body/arms", "label": "Arms", "palettes": "skin", "required": true, "limbSides": "arms"},
     {"key": "body/legs", "label": "Legs", "palettes": "skin", "required": true, "limbSides": "legs"},
